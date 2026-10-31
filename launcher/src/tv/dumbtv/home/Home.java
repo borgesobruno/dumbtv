@@ -255,6 +255,7 @@ public final class Home extends Activity {
         else background();
         refreshRecent();
         showPicks();
+        Tmdb.refresh(this, cfg, this::showPicks);
         hero.start();
         IntentFilter f = new IntentFilter(Intent.ACTION_TIME_TICK);
         f.addAction(Intent.ACTION_TIME_CHANGED);

@@ -1,0 +1,298 @@
+package tv.dumbtv.home;
+
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Optional suggestions for the streaming apps that keep theirs private (Prime Video, Disney+,
+ * Max…): what is popular on each in the TV's country, from TMDB. Off unless home.conf has a
+ * TMDB key ({@code tmdb.key}, an API key or a read access token). Only services whose app is
+ * installed are asked for; the pictures are saved in the app's cache and decoded one at a time
+ * by {@link Picks#request}. Refreshed at most every few hours, on the way back home.
+ *
+ * This is the one part of dumbtv home that uses the internet. It sends the key, the country,
+ * the language and the service names to api.themoviedb.org, and fetches pictures from
+ * image.tmdb.org; nothing about what is watched.
+ */
+final class Tmdb {
+    static final String KEY = "tmdb.key";
+    private static final String API = "https://api.themoviedb.org/3";
+    private static final String IMAGES = "https://image.tmdb.org/t/p/w780";
+    private static final long FRESH_MS = 6L * 60 * 60 * 1000;
+    private static final int PER_SERVICE = 8;
+
+    /** An app, the names TMDB may give its service, the name shown, and a readable brand colour. */
+    private static final class Service {
+        final String pkg, shown;
+        final String[] names;
+        final int color;
+
+        Service(String pkg, String shown, int color, String... names) {
+            this.pkg = pkg;
+            this.shown = shown;
+            this.color = color;
+            this.names = names;
+        }
+    }
+
+    // Netflix is left out on purpose: it posts its own suggestions, made for the person watching.
+    private static final Service[] SERVICES = {
+        new Service("com.amazon.avod", "Prime Video", 0xFF1A98FF, "Amazon Prime Video", "Prime Video"),
+        new Service("com.disney.disneyplus", "Disney+", 0xFF5B8DFF, "Disney Plus", "Disney+"),
+        new Service("com.wbd.hbomax", "Max", 0xFF8C9BFF, "Max", "HBO Max"),
+        new Service("fr.tf1.mytf1", "TF1+", 0xFF5C86FF, "TF1+", "TF1"),
+        new Service("com.apple.atve.amazon.appletv", "Apple TV+", 0xFFE8E8E8, "Apple TV Plus", "Apple TV+"),
+        new Service("com.canal.android.canal", "CANAL+", 0xFFE8E8E8, "Canal+", "CANAL+"),
+    };
+
+    private static final ExecutorService io = Executors.newSingleThreadExecutor();
+    private static final Handler main = new Handler(Looper.getMainLooper());
+    private static volatile List<Picks.Pick> picks = Collections.emptyList();
+    private static long fetched;
+    private static String fetchedWith;
+    private static boolean running;
+
+    private Tmdb() {}
+
+    static List<Picks.Pick> picks() {
+        return picks;
+    }
+
+    static final String STREMIO = "com.stremio.one";
+
+    private static boolean fromTmdb(Picks.Pick p) {
+        return p.key.startsWith("tmdb:");
+    }
+
+    /** Whether OK on {@code p} goes to Stremio: a TMDB suggestion, the option on, Stremio installed. */
+    static boolean viaStremio(Context c, Picks.Pick p) {
+        if (!fromTmdb(p) || !"stremio".equals(Config.get(c).get(Config.OPEN_IN))) return false;
+        try {
+            c.getPackageManager().getPackageInfo(STREMIO, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Opens a TMDB suggestion: Stremio's page for the title when that is chosen (found by its IMDb
+     * id, which TMDB is asked for now), Stremio's search for its name when TMDB has no IMDb id or
+     * cannot be reached, or else the streaming service's own app.
+     */
+    static void open(Context c, Picks.Pick p) {
+        if (!viaStremio(c, p)) {
+            start(c, p.launch);
+            return;
+        }
+        String[] parts = p.key.split(":"); // tmdb:tv:1234
+        String key = Config.get(c).get(KEY, "").trim();
+        Context app = c.getApplicationContext();
+        io.execute(() -> {
+            String imdb = null;
+            try {
+                imdb = get(key, "/" + parts[1] + "/" + parts[2] + "/external_ids").optString("imdb_id", null);
+            } catch (IOException | JSONException | RuntimeException e) {
+                Log.w("dumbtv", "TMDB external ids: " + e);
+            }
+            String page = imdb == null || !imdb.startsWith("tt") ? null
+                    : "stremio:///detail/" + ("tv".equals(parts[1]) ? "series" : "movie") + "/" + imdb;
+            main.post(() -> {
+                Uri search = Uri.parse("stremio:///search").buildUpon()
+                        .appendQueryParameter("search", p.title.toString()).build();
+                Intent view = new Intent(Intent.ACTION_VIEW, page != null ? Uri.parse(page) : search)
+                        .setPackage(STREMIO).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (!start(app, view)) start(app, p.launch);
+            });
+        });
+    }
+
+    private static boolean start(Context c, Intent i) {
+        try {
+            c.startActivity(i);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Toast.makeText(c, "Could not open that", Toast.LENGTH_SHORT).show();
+            return false;
+        }
+    }
+
+    /**
+     * Fetches again when the key changed or the last fetch is old; {@code done} runs on the main
+     * thread when new suggestions are in. Without a key, any earlier ones are dropped.
+     */
+    static void refresh(Context c, Config cfg, Runnable done) {
+        String key = cfg.get(KEY, "").trim();
+        if (key.isEmpty()) {
+            if (!picks.isEmpty()) {
+                picks = Collections.emptyList();
+                fetchedWith = null;
+                done.run();
+            }
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (running || key.equals(fetchedWith) && now - fetched < FRESH_MS) return;
+        running = true;
+        Context app = c.getApplicationContext();
+        io.execute(() -> {
+            List<Picks.Pick> out = null;
+            try {
+                out = fetch(app, key);
+            } catch (IOException | JSONException | RuntimeException e) {
+                Log.w("dumbtv", "TMDB suggestions: " + e);
+            }
+            List<Picks.Pick> got = out;
+            main.post(() -> {
+                running = false;
+                if (got == null) return; // offline or refused: keep what was there, try next time
+                picks = got;
+                fetched = System.currentTimeMillis();
+                fetchedWith = key;
+                done.run();
+            });
+        });
+    }
+
+    private static List<Picks.Pick> fetch(Context c, String key) throws IOException, JSONException {
+        Locale locale = Locale.getDefault();
+        String region = locale.getCountry().isEmpty() ? "FR" : locale.getCountry();
+        String language = locale.getLanguage() + "-" + region;
+        PackageManager pm = c.getPackageManager();
+
+        // TMDB's own ids for the services, looked up by name rather than written in here.
+        List<JSONObject> offered = new ArrayList<>();
+        for (String type : new String[] {"tv", "movie"}) {
+            JSONArray r = get(key, "/watch/providers/" + type + "?watch_region=" + region
+                    + "&language=" + language).getJSONArray("results");
+            for (int i = 0; i < r.length(); i++) offered.add(r.getJSONObject(i));
+        }
+
+        File dir = new File(c.getCacheDir(), "tmdb");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("no cache dir");
+        Set<String> kept = new HashSet<>();
+        List<List<Picks.Pick>> lists = new ArrayList<>();
+        for (Service s : SERVICES) {
+            Intent launch = launchIntent(pm, s.pkg);
+            if (launch == null) continue; // not installed
+            int id = providerId(offered, s.names);
+            if (id < 0) continue;
+            List<JSONObject> titles = new ArrayList<>();
+            for (String type : new String[] {"tv", "movie"}) {
+                JSONArray r = get(key, "/discover/" + type + "?watch_region=" + region
+                        + "&with_watch_providers=" + id + "&with_watch_monetization_types=flatrate"
+                        + "&sort_by=popularity.desc&include_adult=false&language=" + language)
+                        .getJSONArray("results");
+                for (int i = 0; i < r.length(); i++) titles.add(r.getJSONObject(i).put("_type", type));
+            }
+            Collections.sort(titles, (a, b) -> Double.compare(b.optDouble("popularity"), a.optDouble("popularity")));
+            List<Picks.Pick> mine = new ArrayList<>();
+            for (JSONObject t : titles) {
+                if (mine.size() >= PER_SERVICE) break;
+                String backdrop = t.optString("backdrop_path", "");
+                String title = t.optString(t.has("name") ? "name" : "title", "");
+                if (backdrop.isEmpty() || backdrop.equals("null") || title.isEmpty()) continue;
+                File file = new File(dir, backdrop.replace("/", ""));
+                if (!file.exists()) download(IMAGES + backdrop, file);
+                kept.add(file.getName());
+                mine.add(new Picks.Pick("tmdb:" + t.optString("_type") + ":" + t.optInt("id"), s.pkg,
+                        s.shown, title, t.optString("overview", ""), null, Uri.fromFile(file), null,
+                        launch, mine.size(), s.color));
+            }
+            if (!mine.isEmpty()) lists.add(mine);
+        }
+        // Pictures of titles that dropped out are not kept.
+        File[] files = dir.listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (!kept.contains(f.getName()) && !f.delete()) Log.w("dumbtv", "could not delete " + f);
+            }
+        }
+        return Picks.interleave(lists);
+    }
+
+    private static int providerId(List<JSONObject> offered, String[] names) {
+        for (String name : names) {
+            for (JSONObject p : offered) {
+                if (name.equalsIgnoreCase(p.optString("provider_name"))) return p.optInt("provider_id", -1);
+            }
+        }
+        return -1;
+    }
+
+    private static Intent launchIntent(PackageManager pm, String pkg) {
+        Intent i = pm.getLeanbackLaunchIntentForPackage(pkg);
+        if (i == null) i = pm.getLaunchIntentForPackage(pkg);
+        return i == null ? null : i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    /** A v3 API key goes in the query; a v4 read access token (a JWT, "eyJ…") as a bearer. */
+    private static JSONObject get(String key, String path) throws IOException, JSONException {
+        boolean token = key.startsWith("eyJ");
+        String url = API + path + (token ? "" : (path.contains("?") ? "&" : "?")
+                + "api_key=" + URLEncoder.encode(key, "UTF-8"));
+        HttpURLConnection http = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            http.setConnectTimeout(8000);
+            http.setReadTimeout(8000);
+            http.setRequestProperty("Accept", "application/json");
+            if (token) http.setRequestProperty("Authorization", "Bearer " + key);
+            if (http.getResponseCode() != 200) throw new IOException("HTTP " + http.getResponseCode() + " for " + path);
+            try (InputStream in = http.getInputStream()) {
+                ByteArrayOutputStream body = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                for (int n; (n = in.read(buf)) > 0; ) body.write(buf, 0, n);
+                return new JSONObject(body.toString("UTF-8"));
+            }
+        } finally {
+            http.disconnect();
+        }
+    }
+
+    private static void download(String url, File to) throws IOException {
+        HttpURLConnection http = (HttpURLConnection) new URL(url).openConnection();
+        File part = new File(to.getPath() + ".part");
+        try {
+            http.setConnectTimeout(8000);
+            http.setReadTimeout(15000);
+            if (http.getResponseCode() != 200) throw new IOException("HTTP " + http.getResponseCode() + " for " + url);
+            try (InputStream in = http.getInputStream(); OutputStream out = new FileOutputStream(part)) {
+                byte[] buf = new byte[16384];
+                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            }
+            if (!part.renameTo(to)) throw new IOException("could not save " + to);
+        } finally {
+            http.disconnect();
+            if (part.exists() && !part.delete()) Log.w("dumbtv", "could not delete " + part);
+        }
+    }
+}

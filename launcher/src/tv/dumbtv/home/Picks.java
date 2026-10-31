@@ -2,6 +2,8 @@ package tv.dumbtv.home;
 
 import android.app.Notification;
 import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.BitmapDrawable;
@@ -19,7 +21,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -42,16 +44,19 @@ public final class Picks extends NotificationListenerService {
         /** The package that posted it, so the banner can follow the app in focus. */
         final String key, pkg;
         final CharSequence app, title, text;
-        /** The notification's picture: the app's own card, title and badges drawn in. */
+        /** The notification's picture: the app's own card, title and badges drawn in. Null for TMDB. */
         final Drawable image;
-        /** The bare artwork, without text, when the app shares it; loaded after the rest. */
+        /** The bare artwork, without text; decoded when shown, see {@link #request}. */
         volatile Drawable backdrop;
         final Uri backdropUri;
+        /** What OK does: the app's own intent for a notification, or opening the app for TMDB. */
         final PendingIntent open;
+        final Intent launch;
         final int rank, color;
+        boolean loading;
 
         Pick(String key, String pkg, CharSequence app, CharSequence title, CharSequence text,
-                Drawable image, Uri backdropUri, PendingIntent open, int rank, int color) {
+                Drawable image, Uri backdropUri, PendingIntent open, Intent launch, int rank, int color) {
             this.key = key;
             this.pkg = pkg;
             this.app = app;
@@ -60,31 +65,88 @@ public final class Picks extends NotificationListenerService {
             this.image = image;
             this.backdropUri = backdropUri;
             this.open = open;
+            this.launch = launch;
             this.rank = rank;
             this.color = color;
         }
     }
 
-    /** Backdrops already decoded, by URI, so a reload does not read them again. */
-    private static final Map<Uri, Drawable> backdrops = new HashMap<>();
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
-    private final Handler main = new Handler(Looper.getMainLooper());
+    /** How many backdrops stay decoded at once (about 1.5 MB each): the one shown and its neighbours. */
+    private static final int DECODED = 4;
+    private static final List<Pick> decoded = new ArrayList<>();
+    private static final ExecutorService io = Executors.newSingleThreadExecutor();
+    private static final Handler main = new Handler(Looper.getMainLooper());
 
     // Only touched on the main thread: listener callbacks and Home both run there.
-    private static List<Pick> current = Collections.emptyList();
+    private static List<Pick> posted = Collections.emptyList();
     private static Runnable watcher;
 
+    /** Every suggestion: the ones apps posted and TMDB's, taking turns between apps. */
     static List<Pick> current() {
-        return current;
+        List<List<Pick>> lists = new ArrayList<>();
+        Map<String, List<Pick>> byApp = new LinkedHashMap<>();
+        for (Pick p : posted) {
+            List<Pick> l = byApp.get(p.pkg);
+            if (l == null) byApp.put(p.pkg, l = new ArrayList<>());
+            l.add(p);
+        }
+        lists.addAll(byApp.values());
+        if (!Tmdb.picks().isEmpty()) lists.add(Tmdb.picks());
+        return interleave(lists);
     }
 
-    /** The suggestions {@code pkg} posted, or all of them when it posted none. */
+    /** The suggestions for {@code pkg}, or all of them when there are none for it. */
     static List<Pick> from(String pkg) {
-        List<Pick> own = new ArrayList<>();
-        for (Pick p : current) {
+        List<Pick> all = current(), own = new ArrayList<>();
+        for (Pick p : all) {
             if (p.pkg.equals(pkg)) own.add(p);
         }
-        return own.isEmpty() ? current : own;
+        return own.isEmpty() ? all : own;
+    }
+
+    /** One from each list in turn, so no single app fills the banner. */
+    static List<Pick> interleave(List<List<Pick>> lists) {
+        List<Pick> out = new ArrayList<>();
+        for (int i = 0; ; i++) {
+            boolean any = false;
+            for (List<Pick> l : lists) {
+                if (i < l.size()) {
+                    out.add(l.get(i));
+                    any = true;
+                }
+            }
+            if (!any) return out;
+        }
+    }
+
+    /**
+     * Decodes {@code p}'s backdrop off the main thread if it is not already, then redraws. Only a
+     * few stay decoded; the oldest is let go, and decoded again if it comes round. A Netflix
+     * backdrop comes from Netflix's provider on the TV, a TMDB one from the app's cache.
+     */
+    static void request(Context c, Pick p) {
+        if (p.backdrop != null || p.loading || p.backdropUri == null) return;
+        p.loading = true;
+        Context app = c.getApplicationContext();
+        io.execute(() -> {
+            Drawable d = null;
+            try (InputStream in = app.getContentResolver().openInputStream(p.backdropUri)) {
+                Bitmap b = in == null ? null : BitmapFactory.decodeStream(in);
+                if (b != null) d = new BitmapDrawable(app.getResources(), b);
+            } catch (IOException | RuntimeException ignored) {
+                // not shared with us, or gone: the notification picture stays
+            }
+            Drawable found = d;
+            main.post(() -> {
+                p.loading = false;
+                if (found == null) return;
+                p.backdrop = found;
+                decoded.remove(p);
+                decoded.add(p);
+                while (decoded.size() > DECODED) decoded.remove(0).backdrop = null;
+                if (watcher != null) watcher.run();
+            });
+        });
     }
 
     /** {@code r} runs after every change while it is set; null stops it. */
@@ -133,51 +195,7 @@ public final class Picks extends NotificationListenerService {
         }
         // The app's own rank when it gives one; Netflix numbers its row from 1.
         Collections.sort(out, (a, b) -> Integer.compare(a.rank, b.rank));
-        List<Pick> shown = out.size() > MAX ? new ArrayList<>(out.subList(0, MAX)) : out;
-        publish(shown);
-        loadBackdrops(shown);
-    }
-
-    /**
-     * Android TV's recommendation extras name a background image; Netflix serves its bare
-     * artwork there from a content provider on the TV. Read off the main thread, cached, and
-     * shown as each one arrives. An app that does not share it keeps its notification picture.
-     */
-    private void loadBackdrops(List<Pick> picks) {
-        // About 1.7 MB each: keep only the ones still on show.
-        List<Uri> wanted = new ArrayList<>();
-        for (Pick p : picks) wanted.add(p.backdropUri);
-        backdrops.keySet().retainAll(wanted);
-        for (Pick p : picks) {
-            if (p.backdropUri == null) continue;
-            Drawable cached = backdrops.get(p.backdropUri);
-            if (cached != null) {
-                p.backdrop = cached;
-                continue;
-            }
-            io.execute(() -> {
-                Drawable d = null;
-                try (InputStream in = getContentResolver().openInputStream(p.backdropUri)) {
-                    Bitmap b = in == null ? null : BitmapFactory.decodeStream(in);
-                    if (b != null) d = new BitmapDrawable(getResources(), b);
-                } catch (IOException | RuntimeException ignored) {
-                    // not shared with us: the notification picture stays
-                }
-                Drawable found = d;
-                main.post(() -> {
-                    if (found == null) return;
-                    backdrops.put(p.backdropUri, found);
-                    p.backdrop = found;
-                    if (watcher != null) watcher.run();
-                });
-            });
-        }
-    }
-
-    @Override
-    public void onDestroy() {
-        io.shutdownNow();
-        super.onDestroy();
+        publish(out.size() > MAX ? new ArrayList<>(out.subList(0, MAX)) : out);
     }
 
     private Pick pick(StatusBarNotification sbn) {
@@ -200,11 +218,11 @@ public final class Picks extends NotificationListenerService {
         String background = x.getString("android.backgroundImageUri");
         return new Pick(sbn.getKey(), sbn.getPackageName(), app, title, x.getCharSequence(Notification.EXTRA_TEXT),
                 image, TextUtils.isEmpty(background) ? null : Uri.parse(background),
-                n.contentIntent, x.getInt("com.amazon.extra.RANK", Integer.MAX_VALUE), n.color);
+                n.contentIntent, null, x.getInt("com.amazon.extra.RANK", Integer.MAX_VALUE), n.color);
     }
 
     private static void publish(List<Pick> picks) {
-        current = Collections.unmodifiableList(picks);
+        posted = Collections.unmodifiableList(picks);
         if (watcher != null) watcher.run();
     }
 }

@@ -124,9 +124,13 @@ final class Hero extends android.view.View {
 
     private void open() {
         if (picks.isEmpty()) return;
-        PendingIntent pi = picks.get(index).open;
+        Picks.Pick p = picks.get(index);
+        if (p.open == null) {
+            Tmdb.open(getContext(), p);
+            return;
+        }
         try {
-            pi.send();
+            p.open.send();
         } catch (PendingIntent.CanceledException e) {
             Toast.makeText(getContext(), "Could not open that", Toast.LENGTH_SHORT).show();
         }
@@ -173,7 +177,11 @@ final class Hero extends android.view.View {
         Picks.Pick p = picks.get(index);
         if (laidOutFor != index) layoutText(p, w);
 
-        drawArt(canvas, p.backdrop != null ? p.backdrop : p.image, w, h);
+        // The backdrop is decoded on demand, and the next one ahead of time.
+        Picks.request(getContext(), p);
+        if (picks.size() > 1) Picks.request(getContext(), picks.get((index + 1) % picks.size()));
+        Drawable art = p.backdrop != null ? p.backdrop : p.image;
+        if (art != null) drawArt(canvas, art, w, h);
         scrim.setShader(shade);
         canvas.drawRect(w * ART_LEFT, 0, w * ART_SOLID + w * 0.08f, h, scrim);
 
@@ -247,7 +255,7 @@ final class Hero extends android.view.View {
     private void layoutText(Picks.Pick p, int w) {
         int room = Math.max(1, Math.round(w * 0.40f));
         appLine = p.app.toString().toUpperCase(Locale.ROOT);
-        pillLine = "Open in " + p.app;
+        pillLine = "Open in " + (Tmdb.viaStremio(getContext(), p) ? "Stremio" : p.app);
         titleLayout = lines(p.title, titlePaint, room, 2);
         textLayout = TextUtils.isEmpty(p.text) ? null : lines(p.text, textPaint, room, 3);
         laidOutFor = index;

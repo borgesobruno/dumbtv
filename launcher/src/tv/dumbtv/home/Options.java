@@ -79,7 +79,9 @@ public final class Options extends Activity {
                 + "\nOn Fire OS 8 adb cannot reach that folder; use /sdcard/Android/media/"
                 + getPackageName() + "/ instead"
                 + "\nAdaptive wallpaper tint shows graphite until you add a wallpaper"
-                + "\nNo internet permission. No tracking, no ads, no accounts.");
+                + "\nInternet is used only for TMDB suggestions, and only with tmdb.key set in that file."
+                + " No tracking, no ads, no accounts."
+                + "\nThis product uses the TMDB API but is not endorsed or certified by TMDB.");
         list.addView(about);
 
         setContentView(scroll);

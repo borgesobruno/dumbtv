@@ -3,6 +3,10 @@
     package="tv.dumbtv.home">
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
+
+    <!-- Only for the optional TMDB suggestions (Tmdb.java), and only once a TMDB key is set
+         in home.conf: popular titles on the streaming services that are installed. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <!-- Fire OS 6 only: the Keeper reads the foreground package through UsageStats.

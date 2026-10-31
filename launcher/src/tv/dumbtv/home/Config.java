@@ -88,6 +88,10 @@ final class Config {
     static final Choice PICKS = new Choice("picks", "Suggestions banner", "on",
             new String[] {"on", "off"},
             new String[] {"Shown", "Hidden"});
+    /** Where OK on a TMDB suggestion goes: the streaming service's app, or Stremio's page for it. */
+    static final Choice OPEN_IN = new Choice("picks.open", "Open TMDB suggestions in", "app",
+            new String[] {"app", "stremio"},
+            new String[] {"The service's app", "Stremio"});
     static final Choice SWITCH = new Choice("switch", "Open inputs with", "auto",
             new String[] {"auto", "tv", "home"},
             new String[] {"Automatic", "The TV's app", "dumbtv home"});
@@ -112,7 +116,7 @@ final class Config {
 
     static final Choice TILE_STYLE = new Choice("tile_style", "App tile style", "original",
             new String[] {"original", "afterglow"}, new String[] {"Original", "Afterglow"});
-    static final Choice[] CHOICES = {ACCENT, TILES, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, PICKS, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE};
+    static final Choice[] CHOICES = {ACCENT, TILES, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, PICKS, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE};
 
     /** Folder of wallpapers, next to home.conf, that Background › Image file rotates through. */
     static final String WALLPAPERS = "wallpapers";
