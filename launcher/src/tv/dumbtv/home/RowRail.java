@@ -17,6 +17,7 @@ import android.view.animation.DecelerateInterpolator;
 final class RowRail extends View {
     private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint capsule = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint chevron = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path arrow = new Path();
     private final RectF bar = new RectF();
     private final float d, tall, gap, pad;
@@ -30,6 +31,10 @@ final class RowRail extends View {
         d = Ui.dp(c, 6);
         tall = Ui.dp(c, 22);
         gap = Ui.dp(c, 7);
+        chevron.setColor(Ui.TEXT);
+        chevron.setStyle(Paint.Style.STROKE);
+        chevron.setStrokeCap(Paint.Cap.ROUND);
+        chevron.setStrokeJoin(Paint.Join.ROUND);
         pad = Ui.dp(c, 9);
         setFocusable(false);
     }
@@ -105,20 +110,18 @@ final class RowRail extends View {
             y += len + gap;
         }
         if (moving) {
-            // Above and below the capsule, in the room kept for them, clear of the dots.
-            float cx = getWidth() / 2f, w = Ui.dp(getContext(), 5), hh = Ui.dp(getContext(), 5);
-            float topBase = arrows - Ui.dp(getContext(), 4), bottomBase = arrows + h + pad * 2 + Ui.dp(getContext(), 4);
-            dot.setColor(Ui.TEXT);
+            // Open chevrons above and below the capsule, in the room kept for them.
+            float cx = getWidth() / 2f, w = Ui.dp(getContext(), 5), hh = Ui.dp(getContext(), 3.5f);
+            float top = arrows - Ui.dp(getContext(), 6), bottom = arrows + h + pad * 2 + Ui.dp(getContext(), 6);
+            chevron.setStrokeWidth(Ui.dp(getContext(), 1.8f));
             arrow.reset();
-            arrow.moveTo(cx, topBase - hh);
-            arrow.lineTo(cx - w, topBase);
-            arrow.lineTo(cx + w, topBase);
-            arrow.close();
-            arrow.moveTo(cx, bottomBase + hh);
-            arrow.lineTo(cx - w, bottomBase);
-            arrow.lineTo(cx + w, bottomBase);
-            arrow.close();
-            canvas.drawPath(arrow, dot);
+            arrow.moveTo(cx - w, top);
+            arrow.lineTo(cx, top - hh);
+            arrow.lineTo(cx + w, top);
+            arrow.moveTo(cx - w, bottom);
+            arrow.lineTo(cx, bottom + hh);
+            arrow.lineTo(cx + w, bottom);
+            canvas.drawPath(arrow, chevron);
         }
     }
 

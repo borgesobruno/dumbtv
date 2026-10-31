@@ -34,6 +34,7 @@ final class Tile extends View {
     private Drawable faceBanner, faceIcon;
     private final Paint facePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint dim = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint chevron = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path arrow = new Path();
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -63,6 +64,10 @@ final class Tile extends View {
 
         fill.setColor(app ? Ui.SURFACE : 0xFF17181B);
         dim.setColor(0x99000000);
+        chevron.setColor(Ui.TEXT);
+        chevron.setStyle(Paint.Style.STROKE);
+        chevron.setStrokeCap(Paint.Cap.ROUND);
+        chevron.setStrokeJoin(Paint.Join.ROUND);
         ring.setStyle(Paint.Style.STROKE);
         ring.setStrokeWidth(stroke);
         ring.setColor(accent);
@@ -247,18 +252,27 @@ final class Tile extends View {
         canvas.drawText(s, 0, s.length(), x, baseline, paint);
     }
 
+    /**
+     * Four open chevrons inside the card while it is being moved: left and right move it along
+     * the row, up and down carry it to the next row.
+     */
     private void drawArrows(Canvas canvas) {
-        float h = cardH / 6f, w = h * 0.7f, mid = cardH / 2f, pad = h * 0.8f;
-        inner.setStyle(Paint.Style.FILL);
+        float k = Math.min(cardW, cardH) / 9f, pad = k * 0.9f;
+        float cx = cardW / 2f, cy = cardH / 2f;
+        chevron.setStrokeWidth(Math.max(2f, k * 0.32f));
         arrow.reset();
-        arrow.moveTo(pad, mid);
-        arrow.lineTo(pad + w, mid - h / 2);
-        arrow.lineTo(pad + w, mid + h / 2);
-        arrow.close();
-        arrow.moveTo(cardW - pad, mid);
-        arrow.lineTo(cardW - pad - w, mid - h / 2);
-        arrow.lineTo(cardW - pad - w, mid + h / 2);
-        arrow.close();
-        canvas.drawPath(arrow, inner);
+        arrow.moveTo(pad + k * 0.6f, cy - k);          // ‹
+        arrow.lineTo(pad, cy);
+        arrow.lineTo(pad + k * 0.6f, cy + k);
+        arrow.moveTo(cardW - pad - k * 0.6f, cy - k);  // ›
+        arrow.lineTo(cardW - pad, cy);
+        arrow.lineTo(cardW - pad - k * 0.6f, cy + k);
+        arrow.moveTo(cx - k, pad + k * 0.6f);          // ˄
+        arrow.lineTo(cx, pad);
+        arrow.lineTo(cx + k, pad + k * 0.6f);
+        arrow.moveTo(cx - k, cardH - pad - k * 0.6f);  // ˅
+        arrow.lineTo(cx, cardH - pad);
+        arrow.lineTo(cx + k, cardH - pad - k * 0.6f);
+        canvas.drawPath(arrow, chevron);
     }
 }
