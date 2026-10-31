@@ -11,8 +11,8 @@ import android.view.animation.DecelerateInterpolator;
 
 /**
  * The column of dots left of the rows, under the tiles: one per row, the row in focus drawn long, sliding to the
- * next as the focus moves, on a dark capsule. It takes the focus from the first tile of a row
- * (the capsule lightens), and while a row is being moved arrows show above and below.
+ * next as the focus moves. It takes the focus from the first tile of a row, and then sits on a
+ * dark capsule; while a row is being moved, arrows show above and below it.
  */
 final class RowRail extends View {
     private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -90,11 +90,12 @@ final class RowRail extends View {
         float arrows = Ui.dp(getContext(), 16);
         float x = pad, y = pad + arrows;
         float h = (count - 1) * (d + gap) + tall;
-        // Always on a dark capsule, so it reads over a tile that scrolled under it; a lighter one
-        // when it has the focus.
-        capsule.setColor(isFocused() ? 0xFF2A2B30 : 0x99101113);
-        bar.set(0, arrows, getWidth(), arrows + h + pad * 2);
-        canvas.drawRoundRect(bar, getWidth() / 2f, getWidth() / 2f, capsule);
+        // A capsule only while it has the focus; passing from row to row shows the dots alone.
+        if (isFocused()) {
+            capsule.setColor(0xFF2A2B30);
+            bar.set(0, arrows, getWidth(), arrows + h + pad * 2);
+            canvas.drawRoundRect(bar, getWidth() / 2f, getWidth() / 2f, capsule);
+        }
         for (int i = 0; i < count; i++) {
             float grow = i == index ? shift : i == from && shift < 1f ? 1f - shift : 0f;
             float len = d + (tall - d) * grow;
