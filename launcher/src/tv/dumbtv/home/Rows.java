@@ -206,33 +206,42 @@ final class Rows {
         d.show();
     }
 
-    /** Rename, move or delete {@code kind}; {@code done} runs after any change. */
+    /**
+     * What can be done to any row: choose its apps (rows the owner made, and Apps, where it means
+     * shown or hidden), rename, move up or down, and delete (rows the owner made only).
+     * {@code done} runs after any change.
+     */
     static void manage(Activity a, Config cfg, String kind, Runnable done) {
-        String[] actions = {"Choose apps", "Rename", "Move up", "Move down", "Delete row"};
+        List<String> actions = new ArrayList<>();
+        if (Catalog.isApps(kind)) actions.add("Choose apps");
+        actions.add("Rename");
+        actions.add("Move up");
+        actions.add("Move down");
+        if (custom(kind)) actions.add("Delete row");
         new AlertDialog.Builder(a, Ui.DIALOG)
-                .setTitle(name(cfg, kind))
-                .setItems(actions, (d, which) -> {
-                    switch (which) {
-                        case 0:
+                .setTitle(title(cfg, kind))
+                .setItems(actions.toArray(new String[0]), (d, which) -> {
+                    switch (actions.get(which)) {
+                        case "Choose apps":
                             pickApps(a, cfg, kind, Catalog.apps(a), done);
                             break;
-                        case 1:
-                            askName(a, "Rename row", name(cfg, kind), name -> {
-                                rename(cfg, kind, name);
+                        case "Rename":
+                            askName(a, "Rename row", title(cfg, kind), name -> {
+                                retitle(cfg, kind, name);
                                 done.run();
                             });
                             break;
-                        case 2:
+                        case "Move up":
                             move(cfg, kind, -1);
                             done.run();
                             break;
-                        case 3:
+                        case "Move down":
                             move(cfg, kind, 1);
                             done.run();
                             break;
                         default:
                             new AlertDialog.Builder(a, Ui.DIALOG)
-                                    .setTitle("Delete " + name(cfg, kind) + "?")
+                                    .setTitle("Delete " + title(cfg, kind) + "?")
                                     .setMessage("The row goes; its apps stay installed and in All apps.")
                                     .setPositiveButton("Delete", (x, y) -> {
                                         delete(cfg, kind);

@@ -819,7 +819,7 @@ public final class Home extends Activity {
         List<String> actions = new ArrayList<>();
         actions.add("Move row");
         actions.add("Rename row…");
-        if (Rows.custom(r.kind)) actions.add("Row options…");
+        actions.add("Row options…");
         new AlertDialog.Builder(this, Ui.DIALOG)
                 .setTitle(Rows.title(cfg, r.kind))
                 .setItems(actions.toArray(new String[0]), (d, which) -> {
@@ -1538,7 +1538,7 @@ public final class Home extends Activity {
         actions.add("Rename");
         actions.add(mine ? "Remove from row" : "Hide");
         actions.add("Rename row…");
-        if (mine) actions.add("Row options…");
+        actions.add("Row options…");
         if (app) actions.add("App info");
         new AlertDialog.Builder(this, Ui.DIALOG)
                 .setTitle(Catalog.label(cfg, t.item))
