@@ -332,7 +332,10 @@ public final class Home extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (moving != null) stopMoving();
+        // HOME lands on the top row, also when coming back from an app (not yet resumed then),
+        // rather than on the tile, maybe far down, that had the focus when it was left.
         if (resumed) focusFirst();
+        else ui.post(this::focusFirst);
     }
 
     @Override
@@ -641,12 +644,16 @@ public final class Home extends Activity {
                         && chips.get(0).getVisibility() == View.VISIBLE) {
                     return chips.get(0);
                 }
+                // Down from the banner goes to the top row (the tile left there last), not back to
+                // whichever row had the focus before.
                 if (direction == View.FOCUS_DOWN && (chips.contains(focused) || focused == hero)) {
-                    View remembered = rememberedTile(lastFocusedKind);
-                    if (remembered != null) return remembered;
                     Row first = neighbour(null, 1);
-                    View below = first == null ? null : nearest(first.tiles(), focused);
-                    if (below != null) return below;
+                    if (first != null) {
+                        View remembered = rememberedTile(first.kind);
+                        if (remembered != null) return remembered;
+                        View below = nearest(first.tiles(), focused);
+                        if (below != null) return below;
+                    }
                 }
                 return super.focusSearch(focused, direction);
             }

@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -76,11 +77,12 @@ final class Tmdb {
     }
 
     // Netflix is left out on purpose: it posts its own suggestions, made for the person watching.
-    // Search links: Prime Video's opens its own results screen (found in its code); the others
-    // are the web search addresses each app claims, which open the app.
+    // Search links, each tried on the TV: Prime Video's goes through its public deep-link
+    // activity to its results screen (its own firebat://search-v2 screen is not exported);
+    // Disney+ searches; Max and TF1+ are the web search addresses those apps claim.
     private static final Service[] SERVICES = {
         new Service(new String[] {"com.amazon.firebat", "com.amazon.avod"}, "Prime Video", 0xFF1A98FF,
-                "firebat://search-v2?phrase=%s", "Amazon Prime Video", "Prime Video"),
+                "https://app.primevideo.com/search?phrase=%s", "Amazon Prime Video", "Prime Video"),
         new Service(new String[] {"com.disney.disneyplus"}, "Disney+", 0xFF5B8DFF,
                 "https://www.disneyplus.com/search?q=%s", "Disney Plus", "Disney+"),
         new Service(new String[] {"com.wbd.hbomax", "com.hbo.hbonow"}, "Max", 0xFF8C9BFF,
@@ -180,7 +182,23 @@ final class Tmdb {
             Intent view = new Intent(Intent.ACTION_VIEW,
                     Uri.parse(String.format(Locale.ROOT, search, Uri.encode(p.title.toString()))))
                     .setPackage(p.pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            if (view.resolveActivity(c.getPackageManager()) != null && start(c, view)) return;
+            // Only activities other apps may start: Prime Video also lists a private search screen.
+            List<ResolveInfo> found = new ArrayList<>(c.getPackageManager().queryIntentActivities(view, 0));
+            // The app's own launch activity first: for Prime Video that is the router that opens
+            // the native results; another match is a web view.
+            String main = p.launch.getComponent() == null ? "" : p.launch.getComponent().getClassName();
+            Collections.sort(found, (a, b) -> Boolean.compare(!main.equals(a.activityInfo.name),
+                    !main.equals(b.activityInfo.name)));
+            for (ResolveInfo r : found) {
+                if (!r.activityInfo.exported) continue;
+                view.setClassName(r.activityInfo.packageName, r.activityInfo.name);
+                try {
+                    c.startActivity(view);
+                    return;
+                } catch (ActivityNotFoundException | SecurityException e) {
+                    break; // the start screen below, without a message in between
+                }
+            }
         }
         start(c, p.launch);
     }
