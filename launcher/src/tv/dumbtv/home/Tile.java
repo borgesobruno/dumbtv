@@ -182,7 +182,9 @@ final class Tile extends View {
             small.recycle();
             int a = bright(FocusColor.representative(left));
             int b = mix(a, bright(FocusColor.representative(right)), 0.5f);
-            if (b == a) b = mix(a, 0xFFFFFFFF, 0.35f);
+            // Art of one colour gave two ends too alike to see: every ring gets a visible,
+            // still gentle, second end, a nearby hue a little lighter.
+            if (distance(a, b) < 70) b = neighbour(a);
             ring.setShader(new LinearGradient(0, cardH * 0.2f, cardW, cardH * 0.8f, a, b, Shader.TileMode.CLAMP));
         }
     }
@@ -197,6 +199,22 @@ final class Tile extends View {
         if (hsv[1] < 0.15f) return 0xFFE8E8EA;
         hsv[1] = Math.min(hsv[1], 0.85f);
         hsv[2] = 0.92f;
+        return Color.HSVToColor(hsv);
+    }
+
+    private static int distance(int x, int y) {
+        return Math.abs(Color.red(x) - Color.red(y)) + Math.abs(Color.green(x) - Color.green(y))
+                + Math.abs(Color.blue(x) - Color.blue(y));
+    }
+
+    /** {@code color} turned 28 degrees round the colour wheel and a little lighter; grey stays grey, lighter. */
+    private static int neighbour(int color) {
+        float[] hsv = new float[3];
+        Color.colorToHSV(color, hsv);
+        if (hsv[1] < 0.15f) return mix(color, 0xFF9AA4B2, 0.55f);
+        hsv[0] = (hsv[0] + 28f) % 360f;
+        hsv[1] = Math.max(0f, hsv[1] - 0.12f);
+        hsv[2] = 1f;
         return Color.HSVToColor(hsv);
     }
 
