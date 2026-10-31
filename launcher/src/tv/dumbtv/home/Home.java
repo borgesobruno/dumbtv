@@ -156,7 +156,7 @@ public final class Home extends Activity {
             title.setLetterSpacing(0.14f);
             // Left of a row's first tile, the title takes the focus: OK there moves or renames
             // the row. It is focusable only while it has the focus, so up and down skip it.
-            title.setPadding(dp(10), dp(4), dp(10), dp(4));
+            title.setPadding(dp(16), dp(7), dp(16), dp(7));
             title.setOnFocusChangeListener((v, has) -> {
                 if (!has) {
                     title.setFocusable(false);
@@ -195,8 +195,8 @@ public final class Home extends Activity {
         void attach(LinearLayout parent, int at) {
             int i = at < 0 ? parent.getChildCount() : at;
             LinearLayout.LayoutParams head = new LinearLayout.LayoutParams(WRAP, WRAP);
-            head.leftMargin = dp(56 - 10);
-            head.topMargin = dp(16);
+            head.leftMargin = dp(56 - 16);
+            head.topMargin = dp(13);
             parent.addView(title, i, head);
             parent.addView(scroll, i + 1, new LinearLayout.LayoutParams(MATCH, WRAP));
             parent.addView(grid, i + 2, new LinearLayout.LayoutParams(MATCH, WRAP));
@@ -776,8 +776,9 @@ public final class Home extends Activity {
         boolean has = r.title.isFocused();
         String name = Rows.title(cfg, r.kind).toUpperCase(Locale.ROOT);
         r.title.setText(movingRow == r ? "▲  " + name + "  ▼" : name);
-        r.title.setTextColor(has ? Ui.ink(cfg.accent()) : Ui.FAINT);
-        r.title.setBackground(has ? Ui.round(cfg.accent(), dp(8)) : null);
+        // A pill in the colour of the input cards; GradientDrawable caps the radius at half the height.
+        r.title.setTextColor(has ? Ui.TEXT : Ui.FAINT);
+        r.title.setBackground(has ? Ui.round(0xFF17181B, dp(100)) : null);
     }
 
     private void rowMenu(Row r) {
