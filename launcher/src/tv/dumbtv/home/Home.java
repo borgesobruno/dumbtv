@@ -1024,7 +1024,9 @@ public final class Home extends Activity {
                 ? Collections.<Picks.Pick>emptyList()
                 : heroApp == null ? Picks.current() : Picks.from(heroApp);
         int max = Integer.parseInt(cfg.get(Config.PICKS_MAX));
-        hero.setPicks(shown.size() > max ? shown.subList(0, max) : shown);
+        // The list's name, so the banner comes back to where it was in it: the app's own, or all.
+        String id = !shown.isEmpty() && shown.get(0).pkg.equals(heroApp) ? heroApp : "all";
+        hero.setPicks(shown.size() > max ? shown.subList(0, max) : shown, id);
         placeHead();
     }
 

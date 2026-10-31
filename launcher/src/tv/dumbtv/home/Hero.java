@@ -24,7 +24,9 @@ import android.view.animation.DecelerateInterpolator;
 import android.widget.Toast;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.function.Consumer;
 
@@ -58,6 +60,9 @@ final class Hero extends android.view.View {
     }
 
     private List<Picks.Pick> picks = Collections.emptyList();
+    /** The suggestion each list was on when the banner last left it, by list id. */
+    private final Map<String, String> leftAt = new HashMap<>();
+    private String listId;
     private int index, from = -1;
     private final int height, left;
     private final RectF pill = new RectF(), bar = new RectF();
@@ -133,13 +138,26 @@ final class Hero extends android.view.View {
         return now.art;
     }
 
-    /** Shows {@code list}, staying on the same suggestion when it is still there. */
-    void setPicks(List<Picks.Pick> list) {
+    /**
+     * Shows {@code list}, named {@code id} (an app, or all of them): on the same suggestion when
+     * it is still there, otherwise where this list was left last time, otherwise its first.
+     */
+    void setPicks(List<Picks.Pick> list, String id) {
         Picks.Pick was = picks.isEmpty() ? null : picks.get(index);
+        if (was != null && listId != null) leftAt.put(listId, was.key);
+        String resume = leftAt.get(id);
+        listId = id;
         picks = list;
         index = 0;
+        boolean kept = false;
         for (int i = 0; was != null && i < list.size(); i++) {
-            if (was.key.equals(list.get(i).key)) index = i;
+            if (was.key.equals(list.get(i).key)) {
+                index = i;
+                kept = true;
+            }
+        }
+        for (int i = 0; !kept && resume != null && i < list.size(); i++) {
+            if (resume.equals(list.get(i).key)) index = i;
         }
         // A different suggestion now (the app in focus changed): move to it like a step.
         if (was != null && !list.isEmpty() && list.get(index) != was && now.pick != null) {
