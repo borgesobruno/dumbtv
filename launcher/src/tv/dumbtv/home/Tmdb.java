@@ -204,7 +204,7 @@ final class Tmdb {
 
         File dir = new File(c.getCacheDir(), "tmdb");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("no cache dir");
-        Set<String> kept = new HashSet<>();
+        Set<String> kept = new HashSet<>(), seen = new HashSet<>();
         List<List<Picks.Pick>> lists = new ArrayList<>();
         for (Service s : SERVICES) {
             Intent launch = launchIntent(pm, s.pkg);
@@ -226,6 +226,8 @@ final class Tmdb {
                 String backdrop = t.optString("backdrop_path", "");
                 String title = t.optString(t.has("name") ? "name" : "title", "");
                 if (backdrop.isEmpty() || backdrop.equals("null") || title.isEmpty()) continue;
+                // A title on several services shows once, under the first of them.
+                if (!seen.add(t.optString("_type") + ":" + t.optInt("id"))) continue;
                 File file = new File(dir, backdrop.replace("/", ""));
                 if (!file.exists()) download(IMAGES + backdrop, file);
                 kept.add(file.getName());

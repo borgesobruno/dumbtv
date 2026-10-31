@@ -161,8 +161,14 @@ name.com.droidlogic.tvinput/.services.Hdmi2InputService/HW6=PS5
 picks=on
 # A TMDB API key or read access token (themoviedb.org > Settings > API). Empty = offline.
 tmdb.key=
-# app stremio: where OK on a TMDB suggestion goes
+# app stremio: where OK on a TMDB suggestion goes (hold OK for the service's app)
 picks.open=app
+# 3 5 8 off: seconds per suggestion
+picks.speed=5
+# 5 8 12: suggestions the banner takes turns with
+picks.max=8
+# square small medium large round: card corners
+corners=medium
 # Rows made from the remote (Options > New row), and the names of Apps and Inputs
 rows=mf3k2a
 row.mf3k2a.name=Stream

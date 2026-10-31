@@ -761,12 +761,15 @@ public final class Home extends Activity {
         applied = cfg.version();
         int accent = cfg.accent();
         for (TextView c : chips) {
-            Ui.focusStyle(c, accent, 0x29FFFFFF, dp(22));
+            // A dark glass circle: it reads on black and on bright artwork alike.
+            Ui.focusStyle(c, accent, 0x8C2A2B2F, dp(PLUS / 2f));
             c.setVisibility(locked() ? View.GONE : View.VISIBLE);
         }
         meter.setVisibility("on".equals(cfg.get(Config.MEMORY)) ? View.VISIBLE : View.GONE);
         meter.setAccent(accent);
         hero.setAccent(accent);
+        String speed = cfg.get(Config.PICKS_SPEED);
+        hero.setInterval("off".equals(speed) ? 0 : Long.parseLong(speed) * 1000);
         plusIcon.setAccent(accent);
         showPicks();
         syncRows();

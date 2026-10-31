@@ -49,7 +49,7 @@ final class Tile extends View {
         labelH = Catalog.isApps(kind) && !glow ? Ui.dp(c, 26) : 0;
         labelAlways = "always".equals(labels);
         labelOnFocus = "focus".equals(labels);
-        radius = Ui.dp(c, 10);
+        radius = Ui.dp(c, Config.get(c).corners());
         stroke = Ui.dp(c, afterglow == null ? 2.5f : 1f);
 
         fill.setColor(app ? Ui.SURFACE : 0xFF17181B);

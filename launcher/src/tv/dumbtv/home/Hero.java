@@ -2,6 +2,7 @@ package tv.dumbtv.home;
 
 import android.app.PendingIntent;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -32,7 +33,6 @@ import java.util.Locale;
  * while it does not have the focus.
  */
 final class Hero extends android.view.View {
-    private static final long ADVANCE_MS = 8000;
     /** How far above the bottom edge the dots run; Home lines the clock and + up on it. */
     static final int DOTS_DP = 26;
     /** Where the artwork starts, as a share of the width; it is fully faded in by ART_SOLID. */
@@ -51,14 +51,19 @@ final class Hero extends android.view.View {
     private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint pillPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private Shader fadeLeft, fadeBottom, shade;
+    /** The current artwork with its edges faded out, and the picture it was made from. */
+    private Bitmap faded;
+    private Drawable fadedArt;
     private StaticLayout titleLayout, textLayout;
     private CharSequence appLine, pillLine, holdLine;
     private int laidOutFor = -1, accent = 0xFF4C8DFF;
+    private long advanceMs = 5000;
+    private boolean running;
     private final Runnable advance = new Runnable() {
         @Override
         public void run() {
             if (!isFocused()) step(1);
-            postDelayed(this, ADVANCE_MS);
+            postDelayed(this, advanceMs);
         }
     };
 
@@ -115,12 +120,21 @@ final class Hero extends android.view.View {
         invalidate();
     }
 
+    /** How long each suggestion stays, or 0 to stay on one until left or right is pressed. */
+    void setInterval(long ms) {
+        if (ms == advanceMs) return;
+        advanceMs = ms;
+        if (isAttachedToWindow() && running) start();
+    }
+
     void start() {
+        running = true;
         removeCallbacks(advance);
-        postDelayed(advance, ADVANCE_MS);
+        if (advanceMs > 0) postDelayed(advance, advanceMs);
     }
 
     void stop() {
+        running = false;
         removeCallbacks(advance);
     }
 
@@ -165,11 +179,13 @@ final class Hero extends android.view.View {
 
     @Override
     protected void onSizeChanged(int w, int h, int oldW, int oldH) {
-        float from = w * ART_LEFT, to = w * ART_SOLID;
-        fadeLeft = new LinearGradient(from, 0, to, 0, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP);
+        // In the artwork's own coordinates: it starts at ART_LEFT of the width.
+        float solid = w * (ART_SOLID - ART_LEFT);
+        fadeLeft = new LinearGradient(0, 0, solid, 0, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP);
         fadeBottom = new LinearGradient(0, h * 0.5f, 0, h, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP);
-        // Darkens the faded edge of the artwork where the summary runs over it.
-        shade = new LinearGradient(from, 0, to + w * 0.08f, 0, 0x99000000, 0x00000000, Shader.TileMode.CLAMP);
+        // Darkens the artwork where the summary runs over it; faded out with the rest.
+        shade = new LinearGradient(0, 0, solid + w * 0.08f, 0, 0x99000000, 0x00000000, Shader.TileMode.CLAMP);
+        faded = null;
         laidOutFor = -1;
     }
 
@@ -191,8 +207,6 @@ final class Hero extends android.view.View {
         if (picks.size() > 1) Picks.request(getContext(), picks.get((index + 1) % picks.size()));
         Drawable art = p.backdrop != null ? p.backdrop : p.image;
         if (art != null) drawArt(canvas, art, w, h);
-        scrim.setShader(shade);
-        canvas.drawRect(w * ART_LEFT, 0, w * ART_SOLID + w * 0.08f, h, scrim);
 
         // Laid out from the bottom up, so a one-line title and a long one end at the same place.
         float dots = h - Ui.dp(getContext(), DOTS_DP);
@@ -240,24 +254,35 @@ final class Hero extends android.view.View {
     }
 
     /**
-     * Center-crops {@code art} into the right of the view, then masks its left and bottom edges
-     * to transparent, so it blends into black, a colour or a wallpaper alike.
+     * Draws {@code art} in the right of the view with its left and bottom edges faded out, so it
+     * blends into black, a colour or a wallpaper alike. The fade is made once per picture, in a
+     * bitmap of its own: masking straight onto the screen erased the background under it too.
      */
     private void drawArt(Canvas canvas, Drawable art, int w, int h) {
-        float artLeft = w * ART_LEFT, rw = w - artLeft;
-        int iw = Math.max(1, art.getIntrinsicWidth()), ih = Math.max(1, art.getIntrinsicHeight());
-        float scale = Math.max(rw / iw, (float) h / ih);
-        float dw = iw * scale, dh = ih * scale;
-        int dl = Math.round(artLeft + (rw - dw) / 2), dt = Math.round((h - dh) / 2);
-        int layer = canvas.saveLayer(artLeft, 0, w, h, null);
-        canvas.clipRect(artLeft, 0, w, h);
-        art.setBounds(dl, dt, dl + Math.round(dw), dt + Math.round(dh));
-        art.draw(canvas);
-        mask.setShader(fadeLeft);
-        canvas.drawRect(artLeft, 0, w, h, mask);
-        mask.setShader(fadeBottom);
-        canvas.drawRect(artLeft, 0, w, h, mask);
-        canvas.restoreToCount(layer);
+        int artLeft = Math.round(w * ART_LEFT), rw = w - artLeft;
+        if (faded == null || faded.getWidth() != rw || faded.getHeight() != h) {
+            if (faded != null) faded.recycle();
+            faded = Bitmap.createBitmap(rw, h, Bitmap.Config.ARGB_8888);
+            fadedArt = null;
+        }
+        if (fadedArt != art) {
+            faded.eraseColor(0);
+            Canvas c = new Canvas(faded);
+            int iw = Math.max(1, art.getIntrinsicWidth()), ih = Math.max(1, art.getIntrinsicHeight());
+            float scale = Math.max((float) rw / iw, (float) h / ih);
+            int dw = Math.round(iw * scale), dh = Math.round(ih * scale);
+            int dl = (rw - dw) / 2, dt = (h - dh) / 2;
+            art.setBounds(dl, dt, dl + dw, dt + dh);
+            art.draw(c);
+            scrim.setShader(shade);
+            c.drawRect(0, 0, rw, h, scrim);
+            mask.setShader(fadeLeft);
+            c.drawRect(0, 0, rw, h, mask);
+            mask.setShader(fadeBottom);
+            c.drawRect(0, 0, rw, h, mask);
+            fadedArt = art;
+        }
+        canvas.drawBitmap(faded, artLeft, 0, null);
     }
 
     /** The app's brand colour for its name, unless it is too dark to read on the fade. */

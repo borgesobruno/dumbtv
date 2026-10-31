@@ -88,6 +88,10 @@ final class Config {
     static final Choice PICKS = new Choice("picks", "Suggestions banner", "on",
             new String[] {"on", "off"},
             new String[] {"Shown", "Hidden"});
+    /** How long the banner shows each suggestion before the next, in seconds; off stays put. */
+    static final Choice PICKS_SPEED = new Choice("picks.speed", "Banner speed", "5",
+            new String[] {"3", "5", "8", "off"},
+            new String[] {"Fast (3 s)", "Normal (5 s)", "Slow (8 s)", "Off"});
     /** How many suggestions the banner takes turns with, for all apps or for the one in focus. */
     static final Choice PICKS_MAX = new Choice("picks.max", "Suggestions in the banner", "8",
             new String[] {"5", "8", "12"},
@@ -118,9 +122,14 @@ final class Config {
             new String[] {"off", "on"},
             new String[] {"Off", "On"});
 
+    /** How round the corners of the app and input cards are. */
+    static final Choice CORNERS = new Choice("corners", "Tile corners", "medium",
+            new String[] {"square", "small", "medium", "large", "round"},
+            new String[] {"Square", "Small", "Medium", "Large", "Round"});
+
     static final Choice TILE_STYLE = new Choice("tile_style", "App tile style", "original",
             new String[] {"original", "afterglow"}, new String[] {"Original", "Afterglow"});
-    static final Choice[] CHOICES = {ACCENT, TILES, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, PICKS, PICKS_MAX, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE};
+    static final Choice[] CHOICES = {ACCENT, TILES, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, PICKS, PICKS_SPEED, PICKS_MAX, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE, CORNERS};
 
     /** Folder of wallpapers, next to home.conf, that Background › Image file rotates through. */
     static final String WALLPAPERS = "wallpapers";
@@ -310,6 +319,22 @@ final class Config {
             }
         }
         return ACCENTS[Arrays.asList(ACCENT.values).indexOf(get(ACCENT))];
+    }
+
+    /** Corner radius of a card, in dp, following Tile corners. */
+    float corners() {
+        switch (get(CORNERS)) {
+            case "square":
+                return 2;
+            case "small":
+                return 6;
+            case "large":
+                return 16;
+            case "round":
+                return 26;
+            default:
+                return 10;
+        }
     }
 
     int background() {
