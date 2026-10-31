@@ -9,24 +9,20 @@ import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.Shader;
-import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 
 /**
- * SmartTube's card, laid out like Prime Video's: a diagonal gradient of SmartTube's red, darker
- * at the bottom left, with the logo all in white: its own icon with the colours swapped (a white
- * TV with the S in red) and the name in bold white type beside it. Its own banner sits badly
- * among the other cards.
+ * SmartTube's card, after Prime Video's: a light diagonal gradient of SmartTube's red, a little
+ * deeper at the bottom left, with its own icon in the middle, colours swapped (a white TV with
+ * the S in red). Its own banner sits badly among the other cards.
  */
 final class SmartTubeBanner extends Drawable {
     static final String[] PACKAGES = {"org.smarttube.stable", "org.smarttube.beta",
             "com.liskovsoft.smarttubetv", "com.liskovsoft.smarttubetv.beta"};
     private static final int SIZE = 256;
-    private static final String NAME = "SmartTube";
 
     private final Paint field = new Paint();
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-    private final Paint word = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Bitmap icon;
     private final int red;
     private final Rect to = new Rect();
@@ -49,9 +45,6 @@ final class SmartTubeBanner extends Drawable {
             px[i] = a << 24 | clamp(rr - Color.red(c)) << 16 | clamp(rg - Color.green(c)) << 8 | clamp(rb - Color.blue(c));
         }
         icon.setPixels(px, 0, SIZE, 0, 0, SIZE, SIZE);
-        word.setColor(0xFFFFFFFF);
-        word.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        word.setLetterSpacing(-0.01f);
     }
 
     static boolean covers(String pkg) {
@@ -91,21 +84,16 @@ final class SmartTubeBanner extends Drawable {
     public void draw(Canvas canvas) {
         Rect b = getBounds();
         if (!b.equals(shaded)) {
-            // Bottom left a deeper red, top right a brighter one, as Prime Video's blue runs.
+            // Bottom left a slightly deeper red, top right a slightly brighter one.
             field.setShader(new LinearGradient(b.left, b.bottom, b.right, b.top,
-                    scale(red, 0.72f), scale(red, 1.12f), Shader.TileMode.CLAMP));
+                    scale(red, 0.88f), scale(red, 1.05f), Shader.TileMode.CLAMP));
             shaded = new Rect(b);
         }
         canvas.drawRect(b, field);
-        int side = Math.round(b.height() * 0.44f);
-        word.setTextSize(b.height() * 0.22f);
-        float text = word.measureText(NAME), gap = b.height() * 0.06f;
-        float total = side + gap + text, x = b.exactCenterX() - total / 2;
-        int cy = b.centerY();
-        to.set(Math.round(x), cy - side / 2, Math.round(x) + side, cy + side / 2);
+        int side = Math.round(b.height() * 0.62f);
+        int cx = b.centerX(), cy = b.centerY();
+        to.set(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2);
         canvas.drawBitmap(icon, null, to, paint);
-        float base = cy - (word.ascent() + word.descent()) / 2;
-        canvas.drawText(NAME, x + side + gap, base, word);
     }
 
     @Override
@@ -122,14 +110,12 @@ final class SmartTubeBanner extends Drawable {
     public void setAlpha(int alpha) {
         field.setAlpha(alpha);
         paint.setAlpha(alpha);
-        word.setAlpha(alpha);
     }
 
     @Override
     public void setColorFilter(ColorFilter filter) {
         field.setColorFilter(filter);
         paint.setColorFilter(filter);
-        word.setColorFilter(filter);
     }
 
     @Override
