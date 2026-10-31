@@ -128,7 +128,7 @@ Everything lives in one text file on the TV:
 ```ini
 # sand sage mist white stone slate graphite moss ocean plum charcoal onyx navy forest wine, or #RRGGBB
 accent=slate
-# small medium large
+# xsmall small medium large xlarge
 tiles=medium
 # rows grid
 layout=rows
@@ -167,6 +167,8 @@ picks.open=app
 picks.speed=5
 # 5 8 12: suggestions the banner takes turns with
 picks.max=8
+# scrolls fixed: the banner scrolls away with the rows, or stays while they move
+header=scrolls
 # 0 4 6 8 10 12 14 16 20 24 32: card corner radius in dp
 corners=10
 # Rows made from the remote (Options > New row), and the names of Apps and Inputs

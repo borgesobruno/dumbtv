@@ -63,8 +63,12 @@ final class Config {
             new String[] {"Sand", "Sage", "Mist", "White", "Stone", "Slate", "Graphite",
                     "Moss", "Ocean", "Plum", "Charcoal", "Onyx", "Navy", "Forest", "Wine"});
     static final Choice TILES = new Choice("tiles", "Tile size", "medium",
-            new String[] {"small", "medium", "large"},
-            new String[] {"Small", "Medium", "Large"});
+            new String[] {"xsmall", "small", "medium", "large", "xlarge"},
+            new String[] {"Extra small", "Small", "Medium", "Large", "Extra large"});
+    /** Whether the banner and clock scroll away with the rows, or stay while only the rows move. */
+    static final Choice HEADER = new Choice("header", "Banner", "scrolls",
+            new String[] {"scrolls", "fixed"},
+            new String[] {"Scrolls with the rows", "Stays, rows move under it"});
     static final Choice LAYOUT = new Choice("layout", "Layout", "rows",
             new String[] {"rows", "grid"},
             new String[] {"Rows", "Grid"});
@@ -130,7 +134,7 @@ final class Config {
 
     static final Choice TILE_STYLE = new Choice("tile_style", "App tile style", "original",
             new String[] {"original", "afterglow"}, new String[] {"Original", "Afterglow"});
-    static final Choice[] CHOICES = {ACCENT, TILES, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, PICKS, PICKS_SPEED, PICKS_MAX, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE, CORNERS};
+    static final Choice[] CHOICES = {ACCENT, TILES, HEADER, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, PICKS, PICKS_SPEED, PICKS_MAX, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE, CORNERS};
 
     /** Folder of wallpapers, next to home.conf, that Background › Image file rotates through. */
     static final String WALLPAPERS = "wallpapers";

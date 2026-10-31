@@ -49,10 +49,10 @@ final class SmartTubeBanner extends Drawable {
         Rect b = getBounds();
         canvas.drawRect(b, field);
         // The icon's square has a margin round the TV, so it is drawn a little larger than the
-        // type and overlaps the gap.
+        // type; the gap is on top of that margin.
         int side = Math.round(b.height() * 0.42f);
         word.setTextSize(b.height() * 0.19f);
-        float text = word.measureText(NAME), gap = b.height() * 0.01f;
+        float text = word.measureText(NAME), gap = b.height() * 0.08f;
         float total = side + gap + text, x = b.exactCenterX() - total / 2;
         int cy = b.centerY();
         to.set(Math.round(x), cy - side / 2, Math.round(x) + side, cy + side / 2);

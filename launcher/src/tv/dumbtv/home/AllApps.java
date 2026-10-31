@@ -309,11 +309,17 @@ public final class AllApps extends Activity {
     private int[] cardSize() {
         int base;
         switch (cfg.get(Config.TILES)) {
+            case "xsmall":
+                base = dp(120);
+                break;
             case "small":
                 base = dp(144);
                 break;
             case "large":
                 base = dp(224);
+                break;
+            case "xlarge":
+                base = dp(264);
                 break;
             default:
                 base = dp(180);

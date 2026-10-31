@@ -85,7 +85,7 @@ public final class Home extends Activity {
     /** Every row top to bottom: Apps, the owner's rows, then Inputs. */
     private final List<Row> rows = new ArrayList<>();
     private LinearLayout column;
-    private FrameLayout top;
+    private FrameLayout top, fixedSlot;
     private LinearLayout head;
     private PlusIcon plusIcon;
     /** The owner's rows as last built, to rebuild them only when Options changed them. */
@@ -544,7 +544,15 @@ public final class Home extends Activity {
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.setClipChildren(false);
-        root.addView(scroll, new FrameLayout.LayoutParams(MATCH, MATCH));
+        // The page: a slot for the top when Options › Banner keeps it fixed, then the rows.
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setClipChildren(false);
+        fixedSlot = new FrameLayout(this);
+        fixedSlot.setClipChildren(false);
+        page.addView(fixedSlot, new LinearLayout.LayoutParams(MATCH, WRAP));
+        page.addView(scroll, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+        root.addView(page, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         column = new LinearLayout(this) {
             @Override
@@ -564,22 +572,6 @@ public final class Home extends Activity {
                         return next.title;
                     }
                     return focused;
-                }
-                if (direction == View.FOCUS_DOWN && chips.contains(focused)
-                        && hero.getVisibility() == View.VISIBLE) {
-                    return hero;
-                }
-                // The + button lies over the banner rather than above it, so it is named here.
-                if (direction == View.FOCUS_UP && focused == hero
-                        && chips.get(0).getVisibility() == View.VISIBLE) {
-                    return chips.get(0);
-                }
-                if (direction == View.FOCUS_DOWN && (chips.contains(focused) || focused == hero)) {
-                    View remembered = rememberedTile(lastFocusedKind);
-                    if (remembered != null) return remembered;
-                    Row first = neighbour(null, 1);
-                    View below = first == null ? null : nearest(first.tiles(), focused);
-                    if (below != null) return below;
                 }
                 if (focused instanceof Tile
                         && focused.getParent() instanceof ViewGroup) {
@@ -635,7 +627,29 @@ public final class Home extends Activity {
         // The top of the page: the suggestions banner edge to edge, with the date, the clock and
         // the + button on one line in its bottom right corner, level with the banner's dots.
         // Without suggestions that line moves to the top right of the page.
-        top = new FrameLayout(this);
+        top = new FrameLayout(this) {
+            /** The banner and the + button, wherever the top sits (in the page or fixed above it). */
+            @Override
+            public View focusSearch(View focused, int direction) {
+                if (direction == View.FOCUS_DOWN && chips.contains(focused)
+                        && hero.getVisibility() == View.VISIBLE) {
+                    return hero;
+                }
+                // The + button lies over the banner rather than above it, so it is named here.
+                if (direction == View.FOCUS_UP && focused == hero
+                        && chips.get(0).getVisibility() == View.VISIBLE) {
+                    return chips.get(0);
+                }
+                if (direction == View.FOCUS_DOWN && (chips.contains(focused) || focused == hero)) {
+                    View remembered = rememberedTile(lastFocusedKind);
+                    if (remembered != null) return remembered;
+                    Row first = neighbour(null, 1);
+                    View below = first == null ? null : nearest(first.tiles(), focused);
+                    if (below != null) return below;
+                }
+                return super.focusSearch(focused, direction);
+            }
+        };
         top.setClipChildren(false);
         top.setClipToPadding(false);
         hero = new Hero(this);
@@ -691,6 +705,21 @@ public final class Home extends Activity {
 
     /** Space between a row's title and its tiles, in dp. */
     private static final int TILE_TOP = 3;
+    /**
+     * Puts the banner, clock and + button at the top of the scrolling page, or, with
+     * Options › Banner set to stay, above it, so only the rows move.
+     */
+    private void placeTop() {
+        boolean fixed = "fixed".equals(cfg.get(Config.HEADER));
+        ViewGroup want = fixed ? fixedSlot : column;
+        if (top.getParent() == want) return;
+        View focused = getCurrentFocus();
+        ((ViewGroup) top.getParent()).removeView(top);
+        if (fixed) fixedSlot.addView(top, new FrameLayout.LayoutParams(MATCH, WRAP));
+        else column.addView(top, 0, new LinearLayout.LayoutParams(MATCH, WRAP));
+        if (focused != null && focused.isAttachedToWindow()) focused.requestFocus();
+    }
+
     /** Diameter of the + button, in dp. */
     private static final int PLUS = 38;
     /** Id of the "+ Add apps" card at the end of each app row. */
@@ -966,6 +995,7 @@ public final class Home extends Activity {
         hero.setInterval("off".equals(speed) ? 0 : Long.parseLong(speed) * 1000);
         plusIcon.setAccent(accent);
         showPicks();
+        placeTop();
         syncRows();
         for (Row r : rows) {
             styleTitle(r);
@@ -1216,10 +1246,14 @@ public final class Home extends Activity {
 
     private int[] cardSize() {
         switch (cfg.get(Config.TILES)) {
+            case "xsmall":
+                return new int[] {dp(120), dp(68)};
             case "small":
                 return new int[] {dp(144), dp(81)};
             case "large":
                 return new int[] {dp(224), dp(126)};
+            case "xlarge":
+                return new int[] {dp(264), dp(149)};
             default:
                 return new int[] {dp(180), dp(101)};
         }
