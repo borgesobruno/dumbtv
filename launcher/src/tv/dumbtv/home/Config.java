@@ -56,9 +56,12 @@ final class Config {
         }
     }
 
-    static final Choice ACCENT = new Choice("accent", "Accent color", "blue",
-            new String[] {"white", "blue", "cyan", "green", "amber", "red", "pink", "violet"},
-            new String[] {"White", "Blue", "Cyan", "Green", "Amber", "Red", "Pink", "Violet"});
+    /** Soft pastels first, then neutral and dark tones; all stay visible as a focus ring on black. */
+    static final Choice ACCENT = new Choice("accent", "Accent color", "slate",
+            new String[] {"sand", "sage", "mist", "lilac", "blush", "peach",
+                    "white", "stone", "slate", "graphite", "moss", "ocean", "plum"},
+            new String[] {"Sand", "Sage", "Mist", "Lilac", "Blush", "Peach",
+                    "White", "Stone", "Slate", "Graphite", "Moss", "Ocean", "Plum"});
     static final Choice TILES = new Choice("tiles", "Tile size", "medium",
             new String[] {"small", "medium", "large"},
             new String[] {"Small", "Medium", "Large"});
@@ -116,7 +119,8 @@ final class Config {
     private static final String OFFSET = "wallpaper.offset";
 
     private static final int[] ACCENTS = {
-        0xFFFFFFFF, 0xFF3D8BFF, 0xFF2BC4E8, 0xFF34C759, 0xFFFFB340, 0xFFFF5147, 0xFFFF5C9D, 0xFFA07CFF,
+        0xFFE3D3B6, 0xFFB5C9AE, 0xFFB3C6DD, 0xFFC8BCE2, 0xFFE4BEC4, 0xFFEBC9AE,
+        0xFFF2F2F3, 0xFFB3ADA6, 0xFF7D8DA3, 0xFF77777D, 0xFF75866A, 0xFF557891, 0xFF866682,
     };
     private static final int[] BACKGROUNDS = {0xFF000000, 0xFF141518, 0xFF0B1220, 0xFF000000, 0xFF141518, 0xFF141518};
 

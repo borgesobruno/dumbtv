@@ -123,8 +123,8 @@ Everything lives in one text file on the TV:
 ```
 
 ```ini
-# white blue cyan green amber red pink violet, or #RRGGBB
-accent=blue
+# sand sage mist lilac blush peach white stone slate graphite moss ocean plum, or #RRGGBB
+accent=slate
 # small medium large
 tiles=medium
 # rows grid

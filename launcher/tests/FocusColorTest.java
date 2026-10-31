@@ -26,7 +26,8 @@ public final class FocusColorTest {
         check("black".equals(Config.BACKGROUND.fallback), "default background unchanged");
         check("Adaptive wallpaper tint".equals(Config.BACKGROUND.name("adaptive-tint")),
                 "tint is an Options choice");
-        check("Amber".equals(Config.ACCENT.name("amber")), "amber accent unchanged");
+        check("Sage".equals(Config.ACCENT.name("sage")), "soft accent palette");
+        check("slate".equals(Config.ACCENT.fallback), "default accent is a neutral tone");
         System.out.println("FocusColorTest passed");
     }
 }

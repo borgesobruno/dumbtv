@@ -12,6 +12,8 @@ final class Item {
     ActivityInfo info;
     boolean leanback;
     int state = -1;
+    /** The "+ Add apps" card at the end of an app row, not an app. */
+    boolean add;
     volatile boolean artRequested;
     volatile Drawable banner, icon;
     volatile int backgroundColor;

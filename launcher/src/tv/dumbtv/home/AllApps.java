@@ -1,10 +1,14 @@
 package tv.dumbtv.home;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -14,6 +18,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -21,15 +26,17 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Every launchable app in one grid, A to Z, including the ones hidden from the home screen and
- * the phone apps that are not shown there by default. OK opens an app; BACK returns home.
+ * Every launchable app in one grid, including the ones hidden from the home screen and the phone
+ * apps that are not shown there by default, sorted A to Z, by use, or in the owner's own order.
+ * OK opens an app, Menu (or holding OK) moves it or adds it to a row, BACK returns home.
  */
 public final class AllApps extends Activity {
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
 
-    /** home.conf key: "az" or "used". */
-    private static final String SORT = "allapps.sort";
+    /** home.conf keys: the sort, "az", "used" or "custom", and the custom order. */
+    private static final String SORT = "allapps.sort", ORDER = "allapps.order";
+    private static final String[] SORTS = {"az", "used", "custom"};
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final List<Tile> tiles = new ArrayList<>();
@@ -37,6 +44,8 @@ public final class AllApps extends Activity {
     private Config cfg;
     private Grid grid;
     private TextView sort;
+    /** The tile being moved with the arrows, or null. */
+    private Tile moving;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -61,7 +70,8 @@ public final class AllApps extends Activity {
         title.setText("All apps");
         head.addView(title, new LinearLayout.LayoutParams(0, WRAP, 1f));
         sort = chip(sortLabel(), v -> {
-            cfg.set(SORT, byUse() ? "az" : "used");
+            int i = Arrays.asList(SORTS).indexOf(sortMode());
+            cfg.set(SORT, SORTS[(i + 1) % SORTS.length]);
             arrange();
         });
         head.addView(sort);
@@ -105,31 +115,146 @@ public final class AllApps extends Activity {
         return v;
     }
 
-    private boolean byUse() {
-        return "used".equals(cfg.get(SORT, "az"));
+    private String sortMode() {
+        String v = cfg.get(SORT, "az");
+        return Arrays.asList(SORTS).contains(v) ? v : "az";
     }
 
     private String sortLabel() {
-        return byUse() ? "Sort: Most used" : "Sort: A–Z";
+        switch (sortMode()) {
+            case "used":
+                return "Sort: Most used";
+            case "custom":
+                return "Sort: My order";
+            default:
+                return "Sort: A–Z";
+        }
     }
 
     /**
-     * Puts the tiles in the chosen order. Most used ranks by open count, then A to Z, so apps
-     * never opened from here keep their alphabetical place below the rest.
+     * Puts the tiles in the chosen order. Most used ranks by open count, My order by where the
+     * owner moved them; in both, apps with no count or place keep their A to Z place after the
+     * rest, since the sorts are stable.
      */
     private void arrange() {
         sort.setText(sortLabel());
         List<Tile> order = new ArrayList<>(tiles);
-        if (byUse()) {
+        if ("used".equals(sortMode())) {
             Collections.sort(order, (a, b) -> Integer.compare(count(b), count(a)));
+        } else if ("custom".equals(sortMode())) {
+            List<String> mine = cfg.list(ORDER);
+            Collections.sort(order, (a, b) -> Integer.compare(rank(mine, a), rank(mine, b)));
         }
+        View focused = getCurrentFocus();
         grid.removeAllViews();
         for (Tile t : order) grid.addView(t, new ViewGroup.LayoutParams(WRAP, WRAP));
+        if (focused instanceof Tile) focused.requestFocus();
+    }
+
+    private static int rank(List<String> order, Tile t) {
+        int i = order.indexOf(t.item.id);
+        return i < 0 ? Integer.MAX_VALUE : i;
+    }
+
+    /** Move (switching to My order first, from the order on screen), add to a row, or app info. */
+    private void menu(Tile t) {
+        String[] actions = {"Move", "Add to row…", "App info"};
+        new AlertDialog.Builder(this, Ui.DIALOG)
+                .setTitle(Catalog.label(cfg, t.item))
+                .setItems(actions, (d, which) -> {
+                    switch (which) {
+                        case 0:
+                            if (!"custom".equals(sortMode())) {
+                                saveOrder();
+                                cfg.set(SORT, "custom");
+                                arrange();
+                            }
+                            moving = t;
+                            t.setMoving(true);
+                            t.requestFocus();
+                            break;
+                        case 1:
+                            Rows.addTo(this, cfg, t.item, () -> Toast.makeText(this,
+                                    "Added. It shows on the home screen.", Toast.LENGTH_SHORT).show());
+                            break;
+                        default:
+                            try {
+                                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.fromParts("package", t.item.id, null))
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                            } catch (ActivityNotFoundException | SecurityException e) {
+                                Toast.makeText(this, "Could not open that", Toast.LENGTH_SHORT).show();
+                            }
+                    }
+                })
+                .show();
+    }
+
+    /** While a tile is moving, the arrows move it a place or a line and any other key drops it. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (moving == null) return super.dispatchKeyEvent(e);
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            int cols = grid.columns();
+            switch (e.getKeyCode()) {
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                    shift(-1);
+                    break;
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    shift(1);
+                    break;
+                case KeyEvent.KEYCODE_DPAD_UP:
+                    shift(-cols);
+                    break;
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    shift(cols);
+                    break;
+                default:
+                    moving.setMoving(false);
+                    moving = null;
+                    saveOrder();
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public boolean onKeyDown(int code, KeyEvent e) {
+        if (code == KeyEvent.KEYCODE_MENU && getCurrentFocus() instanceof Tile) {
+            menu((Tile) getCurrentFocus());
+            return true;
+        }
+        return super.onKeyDown(code, e);
+    }
+
+    private void shift(int by) {
+        int from = grid.indexOfChild(moving), to = from + by;
+        if (to < 0 || to >= grid.getChildCount()) return;
+        grid.removeViewAt(from);
+        grid.addView(moving, to, new ViewGroup.LayoutParams(WRAP, WRAP));
+        moving.requestFocus();
+    }
+
+    /** Saves the grid as it stands as My order. */
+    private void saveOrder() {
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < grid.getChildCount(); i++) ids.add(((Tile) grid.getChildAt(i)).item.id);
+        cfg.setList(ORDER, ids);
     }
 
     private int count(Tile t) {
         Integer n = uses.get(t.item.id);
         return n == null ? 0 : n;
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (moving != null) {
+            moving.setMoving(false);
+            moving = null;
+            saveOrder();
+        }
     }
 
     @Override
@@ -147,6 +272,10 @@ public final class AllApps extends Activity {
             Tile t = new Tile(this, it, Catalog.APPS, Catalog.label(cfg, it), size[0], size[1],
                     "always", accent);
             t.setOnClickListener(v -> open(it));
+            t.setOnLongClickListener(v -> {
+                menu((Tile) v);
+                return true;
+            });
             tiles.add(t);
         }
         arrange();

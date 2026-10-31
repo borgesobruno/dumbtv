@@ -28,6 +28,7 @@ public final class Options extends Activity {
 
     private final List<Runnable> refreshers = new ArrayList<>();
     private Config cfg;
+    private LinearLayout rowsBox;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -56,6 +57,12 @@ public final class Options extends Activity {
         list.addView(gap());
         list.addView(action("Apps on home screen", () -> pick(Catalog.APPS)));
         list.addView(action("Inputs on home screen", () -> pick(Catalog.INPUTS)));
+        list.addView(gap());
+        rowsBox = new LinearLayout(this);
+        rowsBox.setOrientation(LinearLayout.VERTICAL);
+        list.addView(rowsBox);
+        fillRows(false);
+        list.addView(gap());
         list.addView(action("Reset order, names and hidden tiles", this::reset));
         list.addView(action("Open Amazon's home screen", () -> {
             Guard.amazon(this);
@@ -201,6 +208,24 @@ public final class Options extends Activity {
                         Catalog.setShown(cfg, kind, items.get(which), checked))
                 .setPositiveButton("Done", null)
                 .show();
+    }
+
+    /** "New row…", then one line per row the owner made; OK on a row opens what can be done to it. */
+    private void fillRows(boolean refocus) {
+        rowsBox.removeAllViews();
+        rowsBox.addView(action("New row…", () -> Rows.askName(this, "New row", "", name -> {
+            String kind = Rows.create(cfg, name);
+            fillRows(true);
+            Rows.pickApps(this, cfg, kind, Catalog.apps(this), () -> fillRows(true));
+        })));
+        for (String kind : Rows.kinds(cfg)) {
+            int n = Rows.apps(cfg, kind).size();
+            rowsBox.addView(action("Row: " + Rows.name(cfg, kind) + "  ·  " + n + (n == 1 ? " app" : " apps"),
+                    () -> Rows.manage(this, cfg, kind, () -> fillRows(true))));
+        }
+        refresh();
+        // The line that had the focus may just have been rebuilt.
+        if (refocus && getCurrentFocus() == null) rowsBox.getChildAt(0).requestFocus();
     }
 
     private void reset() {

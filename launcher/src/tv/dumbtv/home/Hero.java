@@ -33,6 +33,8 @@ import java.util.Locale;
  */
 final class Hero extends android.view.View {
     private static final long ADVANCE_MS = 8000;
+    /** How far above the bottom edge the dots run; Home lines the clock and + up on it. */
+    static final int DOTS_DP = 26;
     /** Where the artwork starts, as a share of the width; it is fully faded in by ART_SOLID. */
     private static final float ART_LEFT = 0.30f, ART_SOLID = 0.62f;
 
@@ -48,7 +50,7 @@ final class Hero extends android.view.View {
     private final TextPaint titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint pillPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    private Shader fadeLeft, fadeBottom, shade, topShade;
+    private Shader fadeLeft, fadeBottom, shade;
     private StaticLayout titleLayout, textLayout;
     private CharSequence appLine, pillLine;
     private int laidOutFor = -1, accent = 0xFF4C8DFF;
@@ -155,8 +157,6 @@ final class Hero extends android.view.View {
         fadeBottom = new LinearGradient(0, h * 0.5f, 0, h, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP);
         // Darkens the faded edge of the artwork where the summary runs over it.
         shade = new LinearGradient(from, 0, to + w * 0.08f, 0, 0x99000000, 0x00000000, Shader.TileMode.CLAMP);
-        // And its top, where the clock and the + button sit over it.
-        topShade = new LinearGradient(0, 0, 0, h * 0.42f, 0xF2000000, 0x00000000, Shader.TileMode.CLAMP);
         laidOutFor = -1;
     }
 
@@ -176,11 +176,9 @@ final class Hero extends android.view.View {
         drawArt(canvas, p.backdrop != null ? p.backdrop : p.image, w, h);
         scrim.setShader(shade);
         canvas.drawRect(w * ART_LEFT, 0, w * ART_SOLID + w * 0.08f, h, scrim);
-        scrim.setShader(topShade);
-        canvas.drawRect(w * ART_LEFT, 0, w, h * 0.42f, scrim);
 
         // Laid out from the bottom up, so a one-line title and a long one end at the same place.
-        float dots = h - Ui.dp(getContext(), 26);
+        float dots = h - Ui.dp(getContext(), DOTS_DP);
         float pillBottom = dots - Ui.dp(getContext(), 22);
         float pillTop = pillBottom - Ui.dp(getContext(), 38);
         float textTop = pillTop - Ui.dp(getContext(), 18) - (textLayout == null ? 0 : textLayout.getHeight());

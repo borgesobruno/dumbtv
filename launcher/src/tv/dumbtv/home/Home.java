@@ -65,8 +65,8 @@ public final class Home extends Activity {
     private int applied = -1, appsGeneration;
     private boolean resumed, landed, unlockOpened;
     private String lastFocusedKind;
-    private String lastAppId;
-    private String lastInputId;
+    /** The tile focused last in each row, by kind, so coming back to a row lands on it. */
+    private final Map<String, String> lastIds = new HashMap<>();
     private FrameLayout root;
     private ImageView wall;
     private View shade;
@@ -75,6 +75,16 @@ public final class Home extends Activity {
     private Meter meter;
     private Hero hero;
     private Row apps, inputs;
+    /** Every row top to bottom: Apps, the owner's rows, then Inputs. */
+    private final List<Row> rows = new ArrayList<>();
+    private LinearLayout column;
+    private FrameLayout top;
+    private LinearLayout head;
+    private PlusIcon plusIcon;
+    /** The owner's rows as last built, to rebuild them only when Options changed them. */
+    private String rowsBuilt;
+    /** The app whose tile had the focus last; the banner shows its own suggestions if it posts any. */
+    private String heroApp;
     private Map<String, Long> recent = new HashMap<>();
     private Tile moving;
     private String wallKey;
@@ -128,7 +138,8 @@ public final class Home extends Activity {
         final Grid grid;
         List<Item> all = new ArrayList<>();
 
-        Row(String kind, String name, LinearLayout parent) {
+        /** Adds the row's views to {@code parent} at child index {@code at}, or at its end when -1. */
+        Row(String kind, String name, LinearLayout parent, int at) {
             this.kind = kind;
             int edge = dp(56), bleed = dp(14);
             title = Ui.text(Home.this, 12, Ui.FAINT, Ui.MEDIUM);
@@ -158,9 +169,17 @@ public final class Home extends Activity {
             scroll.addView(strip, new FrameLayout.LayoutParams(WRAP, WRAP));
             grid = new Grid(Home.this);
             grid.setPadding(edge, dp(12), edge, dp(8));
-            parent.addView(title, new LinearLayout.LayoutParams(MATCH, WRAP));
-            parent.addView(scroll, new LinearLayout.LayoutParams(MATCH, WRAP));
-            parent.addView(grid, new LinearLayout.LayoutParams(MATCH, WRAP));
+            int i = at < 0 ? parent.getChildCount() : at;
+            parent.addView(title, i, new LinearLayout.LayoutParams(MATCH, WRAP));
+            parent.addView(scroll, i + 1, new LinearLayout.LayoutParams(MATCH, WRAP));
+            parent.addView(grid, i + 2, new LinearLayout.LayoutParams(MATCH, WRAP));
+        }
+
+        void detach() {
+            ViewGroup parent = (ViewGroup) title.getParent();
+            parent.removeView(title);
+            parent.removeView(scroll);
+            parent.removeView(grid);
         }
 
         /** Whichever container currently holds the tiles, following Options › Layout. */
@@ -369,7 +388,7 @@ public final class Home extends Activity {
      */
     private List<int[]> rowBlocks(View content) {
         List<int[]> rows = new ArrayList<>();
-        for (Row row : new Row[] {apps, inputs}) {
+        for (Row row : this.rows) {
             if (row.scroll.getVisibility() == View.VISIBLE) {
                 rows.add(new int[] {topIn(row.title, content), topIn(row.scroll, content) + row.scroll.getHeight()});
             } else if (row.grid.getVisibility() == View.VISIBLE) {
@@ -474,7 +493,7 @@ public final class Home extends Activity {
         scroll.setClipChildren(false);
         root.addView(scroll, new FrameLayout.LayoutParams(MATCH, MATCH));
 
-        LinearLayout column = new LinearLayout(this) {
+        column = new LinearLayout(this) {
             @Override
             public View focusSearch(View focused, int direction) {
                 if (direction == View.FOCUS_DOWN && chips.contains(focused)
@@ -489,7 +508,8 @@ public final class Home extends Activity {
                 if (direction == View.FOCUS_DOWN && (chips.contains(focused) || focused == hero)) {
                     View remembered = rememberedTile(lastFocusedKind);
                     if (remembered != null) return remembered;
-                    View below = nearest(apps.tiles(), focused);
+                    Row first = neighbour(null, 1);
+                    View below = first == null ? null : nearest(first.tiles(), focused);
                     if (below != null) return below;
                 }
                 if (focused instanceof Tile
@@ -514,28 +534,18 @@ public final class Home extends Activity {
                         if (edge) return focused;
                     }
 
-                    // Down from the last line of the apps row lands on the input that was
-                    // focused last, not on whichever one happens to be closest.
-                    if (direction == View.FOCUS_DOWN
-                            && Catalog.APPS.equals(tile.kind)) {
-                        boolean hasBelow = grid && belowInGrid(parent, tile);
-                        if (!hasBelow) {
-                            View remembered = rememberedTile(Catalog.INPUTS);
+                    // Down from the last line of a row, or up from its first, lands on the
+                    // tile focused last in the next row that way, not on whichever one happens
+                    // to be closest. Up from the first row goes on to the banner.
+                    boolean down = direction == View.FOCUS_DOWN, up = direction == View.FOCUS_UP;
+                    if (down && !(grid && belowInGrid(parent, tile))
+                            || up && !(grid && aboveInGrid(parent, tile))) {
+                        Row next = neighbour(tile.kind, down ? 1 : -1);
+                        if (next != null) {
+                            View remembered = rememberedTile(next.kind);
                             if (remembered != null) return remembered;
-                            View below = nearest(inputs.tiles(), focused);
-                            if (below != null) return below;
-                        }
-                    }
-                    // Up from the first line of the inputs row goes back to the app that was
-                    // focused last.
-                    if (direction == View.FOCUS_UP
-                            && Catalog.INPUTS.equals(tile.kind)) {
-                        boolean hasAbove = grid && aboveInGrid(parent, tile);
-                        if (!hasAbove) {
-                            View remembered = rememberedTile(Catalog.APPS);
-                            if (remembered != null) return remembered;
-                            View above = nearest(apps.tiles(), focused);
-                            if (above != null) return above;
+                            View near = nearest(next.tiles(), focused);
+                            if (near != null) return near;
                         }
                     }
                 }
@@ -548,9 +558,10 @@ public final class Home extends Activity {
         column.setPadding(0, 0, 0, dp(32));
         scroll.addView(column, new FrameLayout.LayoutParams(MATCH, WRAP));
 
-        // The top of the page: the suggestions banner edge to edge, with the clock and the +
-        // button over its top right corner. Without suggestions only that corner remains.
-        FrameLayout top = new FrameLayout(this);
+        // The top of the page: the suggestions banner edge to edge, with the date, the clock and
+        // the + button on one line in its bottom right corner, level with the banner's dots.
+        // Without suggestions that line moves to the top right of the page.
+        top = new FrameLayout(this);
         top.setClipChildren(false);
         top.setClipToPadding(false);
         hero = new Hero(this);
@@ -559,42 +570,119 @@ public final class Home extends Activity {
         });
         top.addView(hero, new FrameLayout.LayoutParams(MATCH, WRAP));
 
-        LinearLayout head = new LinearLayout(this);
-        head.setClipChildren(false);
-        head.setClipToPadding(false);
-        head.setGravity(Gravity.TOP | Gravity.END);
-        head.setPadding(dp(56), dp(32), dp(56), dp(12));
-        LinearLayout when = new LinearLayout(this);
-        when.setOrientation(LinearLayout.VERTICAL);
-        when.setGravity(Gravity.END);
-        clock = Ui.text(this, 34, Ui.TEXT, Ui.LIGHT);
+        // The clock with the date under it, right-aligned; placeHead() puts it in the corner.
+        head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.VERTICAL);
+        head.setGravity(Gravity.END);
+        clock = Ui.text(this, 30, Ui.TEXT, Ui.MEDIUM);
         clock.setShadowLayer(dp(8), 0, 0, 0x99000000);
-        date = Ui.text(this, 14, Ui.MUTED, Ui.MEDIUM);
+        head.addView(clock);
+        date = Ui.text(this, 15, Ui.MUTED, Ui.MEDIUM);
         date.setShadowLayer(dp(6), 0, 0, 0x99000000);
-        date.setPadding(0, dp(6), dp(2), 0);
-        when.addView(clock);
-        when.addView(date);
+        date.setPadding(0, dp(4), dp(1), 0);
+        head.addView(date);
         meter = new Meter(this);
         meter.setVisibility(View.GONE);
         LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(WRAP, WRAP);
-        under.topMargin = dp(12);
-        when.addView(meter, under);
-        head.addView(when);
-        TextView plus = chip("+", v -> startActivity(new Intent(this, AllApps.class)));
-        plus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
-        plus.setTypeface(Ui.LIGHT);
-        plus.setPadding(0, 0, 0, dp(3));
-        plus.setMinWidth(dp(44));
-        plus.setMinHeight(dp(44));
+        under.topMargin = dp(10);
+        head.addView(meter, under);
+        top.addView(head, new FrameLayout.LayoutParams(WRAP, WRAP));
+
+        // The + button on its own in the top right corner. A drawn + rather than a text one,
+        // so it sits exactly in the middle of its circle.
+        TextView plus = chip("", v -> startActivity(new Intent(this, AllApps.class)));
+        plusIcon = new PlusIcon(dp(10), dp(2));
+        plus.setForeground(plusIcon);
+        plus.setPadding(0, 0, 0, 0);
         plus.setContentDescription("All apps");
-        ((LinearLayout.LayoutParams) plus.getLayoutParams()).leftMargin = dp(20);
-        head.addView(plus);
-        top.addView(head, new FrameLayout.LayoutParams(MATCH, WRAP));
+        FrameLayout.LayoutParams corner = new FrameLayout.LayoutParams(dp(PLUS), dp(PLUS),
+                Gravity.TOP | Gravity.END);
+        corner.topMargin = dp(32);
+        corner.rightMargin = dp(56);
+        plus.setLayoutParams(corner);
+        top.addView(plus);
         column.addView(top, new LinearLayout.LayoutParams(MATCH, WRAP));
 
-        apps = new Row(Catalog.APPS, "Apps", column);
-        inputs = new Row(Catalog.INPUTS, "Inputs", column);
+        apps = new Row(Catalog.APPS, "Apps", column, -1);
+        inputs = new Row(Catalog.INPUTS, "Inputs", column, -1);
+        rows.add(apps);
+        rows.add(inputs);
         return root;
+    }
+
+    /** Diameter of the + button, in dp. */
+    private static final int PLUS = 38;
+    /** Id of the "+ Add apps" card at the end of each app row. */
+    private static final String ADD = "+add";
+
+    /**
+     * Puts the clock and date in the banner's bottom right corner, the date level with the
+     * banner's dots ({@link Hero#DOTS_DP} above its bottom edge). Without a banner they go to the
+     * top right, beside the + button.
+     */
+    private void placeHead() {
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) head.getLayoutParams();
+        lp.rightMargin = dp(56);
+        if (hero.getVisibility() == View.VISIBLE) {
+            lp.gravity = Gravity.BOTTOM | Gravity.END;
+            lp.topMargin = 0;
+            lp.bottomMargin = Math.max(0, dp(Hero.DOTS_DP) - date.getLineHeight() / 2);
+        } else {
+            lp.gravity = Gravity.TOP | Gravity.END;
+            lp.topMargin = dp(32);
+            lp.bottomMargin = dp(12);
+            lp.rightMargin += dp(PLUS + 20);
+        }
+        head.setLayoutParams(lp);
+    }
+
+    /**
+     * Makes the rows the owner added in Options match home.conf: the views between Apps and
+     * Inputs are rebuilt only when the list, a name or the order changed.
+     */
+    private void syncRows() {
+        StringBuilder key = new StringBuilder();
+        for (String kind : Rows.kinds(cfg)) key.append(kind).append('=').append(Rows.name(cfg, kind)).append(';');
+        if (key.toString().equals(rowsBuilt)) return;
+        rowsBuilt = key.toString();
+        for (int i = rows.size() - 1; i >= 0; i--) {
+            Row r = rows.get(i);
+            if (Rows.custom(r.kind)) {
+                if (moving != null && moving.kind.equals(r.kind)) stopMoving();
+                r.detach();
+                rows.remove(i);
+            }
+        }
+        int at = column.indexOfChild(inputs.title);
+        for (String kind : Rows.kinds(cfg)) {
+            Row r = new Row(kind, Rows.name(cfg, kind), column, at);
+            r.all = apps.all;
+            rows.add(rows.size() - 1, r);
+            at += 3;
+        }
+    }
+
+    /** The visible row {@code by} steps from the row of {@code kind}; from the top when kind is null. */
+    private Row neighbour(String kind, int by) {
+        List<Row> shown = new ArrayList<>();
+        for (Row r : rows) {
+            if (r.title.getVisibility() == View.VISIBLE && r.tiles().getChildCount() > 0) shown.add(r);
+        }
+        if (kind == null) return shown.isEmpty() ? null : shown.get(0);
+        for (int i = 0; i < shown.size(); i++) {
+            if (shown.get(i).kind.equals(kind)) {
+                int j = i + by;
+                return j >= 0 && j < shown.size() ? shown.get(j) : null;
+            }
+        }
+        return null;
+    }
+
+    private Row rowFor(String kind) {
+        for (Row r : rows) {
+            if (r.kind.equals(kind)) return r;
+        }
+        return null;
     }
 
     /** True when the grid has another line below {@code tile}. */
@@ -675,9 +763,10 @@ public final class Home extends Activity {
         meter.setVisibility("on".equals(cfg.get(Config.MEMORY)) ? View.VISIBLE : View.GONE);
         meter.setAccent(accent);
         hero.setAccent(accent);
+        plusIcon.setAccent(accent);
         showPicks();
-        render(apps);
-        render(inputs);
+        syncRows();
+        for (Row r : rows) render(r);
         background();
         tick();
     }
@@ -685,7 +774,9 @@ public final class Home extends Activity {
     /** The suggestions banner, unless Options › Suggestions banner hides it. */
     private void showPicks() {
         hero.setPicks("off".equals(cfg.get(Config.PICKS))
-                ? Collections.<Picks.Pick>emptyList() : Picks.current());
+                ? Collections.<Picks.Pick>emptyList()
+                : heroApp == null ? Picks.current() : Picks.from(heroApp));
+        placeHead();
     }
 
     /** Rebuilds the app list, keeping loaded art for every package except {@code changed}. */
@@ -705,8 +796,11 @@ public final class Home extends Activity {
                         }
                     }
                 }
-                apps.all = list;
-                render(apps);
+                for (Row r : rows) {
+                    if (!Catalog.isApps(r.kind)) continue;
+                    r.all = list;
+                    render(r);
+                }
             });
         });
     }
@@ -748,24 +842,33 @@ public final class Home extends Activity {
         boolean enabled = !Catalog.INPUTS.equals(row.kind) || "on".equals(cfg.get(Config.INPUTS));
         List<Item> shown = enabled ? Catalog.visible(cfg, row.kind, row.all, recentFor(row.kind))
                 : new ArrayList<>();
+        boolean appRow = Catalog.isApps(row.kind);
+        // Every app row ends with a card that adds apps to it, unless the child lock is on.
+        boolean addCard = appRow && !locked();
+        if (addCard) {
+            Item add = new Item(ADD, "+  Add apps", null);
+            add.add = true;
+            shown = new ArrayList<>(shown);
+            shown.add(add);
+        }
         int[] size = cardSize();
-        int w = size[0], h = Catalog.APPS.equals(row.kind) ? size[1] : Math.round(size[1] * 0.56f);
+        int w = size[0], h = appRow ? size[1] : Math.round(size[1] * 0.56f);
         String labels = cfg.get(Config.LABELS);
         int accent = cfg.accent();
         int index = 0, restore = -1;
         for (Item it : shown) {
-            Tile t = new Tile(this, it, row.kind, Catalog.label(cfg, it), w, h, labels, accent);
+            Tile t = new Tile(this, it, row.kind, it.add ? it.label : Catalog.label(cfg, it), w, h, labels, accent);
             t.setOnClickListener(v -> open((Tile) v));
             t.setOnFocusChangeListener((v, has) -> {
                 if (has) {
                     Tile tile = (Tile) v;
                     lastFocusedKind = tile.kind;
-                    if (Catalog.APPS.equals(tile.kind)) {
-                        lastAppId = tile.item.id;
-                    } else {
-                        lastInputId = tile.item.id;
+                    lastIds.put(tile.kind, tile.item.id);
+                    focusBackground(tile.item.add ? null : tile.item);
+                    if (Catalog.isApps(tile.kind) && !tile.item.add && !tile.item.id.equals(heroApp)) {
+                        heroApp = tile.item.id;
+                        showPicks();
                     }
-                    focusBackground(tile.item);
                 }
             });
             t.setOnLongClickListener(v -> {
@@ -781,15 +884,12 @@ public final class Home extends Activity {
             }
             if (it.id.equals(keep)) restore = index;
             index++;
-            if (Catalog.APPS.equals(row.kind) && (!it.artRequested
+            if (appRow && !it.add && (!it.artRequested
                     || "afterglow".equals(cfg.get(Config.TILE_STYLE)) && it.icon == null)) loadArt(it);
         }
         row.setVisible(!shown.isEmpty());
-        if (shown.isEmpty()) {
-            // Nothing is left to come back to: forget the tile that used to be here.
-            if (Catalog.APPS.equals(row.kind)) lastAppId = null;
-            else lastInputId = null;
-        }
+        // Nothing is left to come back to: forget the tile that used to be here.
+        if (shown.isEmpty()) lastIds.remove(row.kind);
         if (restore >= 0) {
             target.getChildAt(restore).requestFocus();
         } else if (keep != null && target.getChildCount() > 0) {
@@ -876,21 +976,19 @@ public final class Home extends Activity {
      */
     private View rememberedTile(String kind) {
         if (kind == null) return null;
-        String id = Catalog.APPS.equals(kind) ? lastAppId : lastInputId;
+        String id = lastIds.get(kind);
         if (id == null) return null;
         View v = findTile(kind, id);
-        if (v == null) {
-            // The tile is gone: the row was rebuilt without it.
-            if (Catalog.APPS.equals(kind)) lastAppId = null;
-            else lastInputId = null;
-        }
+        // The tile is gone: the row was rebuilt without it.
+        if (v == null) lastIds.remove(kind);
         return v;
     }
 
     /** The tile with this id in the row of {@code kind}, or null when there is none. */
     private View findTile(String kind, String id) {
         if (kind == null || id == null) return null;
-        Row row = Catalog.APPS.equals(kind) ? apps : inputs;
+        Row row = rowFor(kind);
+        if (row == null) return null;
         ViewGroup tiles = row.tiles();
         for (int i = 0; i < tiles.getChildCount(); i++) {
             View v = tiles.getChildAt(i);
@@ -904,8 +1002,7 @@ public final class Home extends Activity {
     }
 
     private void focusFirst() {
-        apps.scroll.scrollTo(0, 0);
-        inputs.scroll.scrollTo(0, 0);
+        for (Row r : rows) r.scroll.scrollTo(0, 0);
         View first = apps.tiles().getChildAt(0);
         if (first == null) first = inputs.tiles().getChildAt(0);
         landed = apps.tiles().getChildCount() > 0;
@@ -1009,7 +1106,11 @@ public final class Home extends Activity {
     }
 
     private void open(Tile t) {
-        if (Catalog.APPS.equals(t.kind)) {
+        if (t.item.add) {
+            Rows.pickApps(this, cfg, t.kind, apps.all, this::apply);
+            return;
+        }
+        if (Catalog.isApps(t.kind)) {
             launch(new Intent(t.item.intent), t.item.id);
             return;
         }
@@ -1033,15 +1134,22 @@ public final class Home extends Activity {
     }
 
     private void menu(Tile t) {
-        boolean app = Catalog.APPS.equals(t.kind);
-        String[] actions = app
-                ? new String[] {"Move", "Rename", "Hide", "App info"}
-                : new String[] {"Move", "Rename", "Hide"};
+        if (t.item.add) {
+            open(t);
+            return;
+        }
+        boolean app = Catalog.isApps(t.kind), mine = Rows.custom(t.kind);
+        List<String> actions = new ArrayList<>();
+        actions.add("Move");
+        if (app) actions.add("Add to row…");
+        actions.add("Rename");
+        actions.add(mine ? "Remove from row" : "Hide");
+        if (app) actions.add("App info");
         new AlertDialog.Builder(this, Ui.DIALOG)
                 .setTitle(Catalog.label(cfg, t.item))
-                .setItems(actions, (d, which) -> {
-                    switch (which) {
-                        case 0:
+                .setItems(actions.toArray(new String[0]), (d, which) -> {
+                    switch (actions.get(which)) {
+                        case "Move":
                             if (t.getParent() == null) break;
                             if (app && recentFor(t.kind) != null) {
                                 Toast.makeText(this, "App order is Recently used. Pick Your order "
@@ -1051,12 +1159,19 @@ public final class Home extends Activity {
                             moving = t;
                             t.setMoving(true);
                             break;
-                        case 1:
+                        case "Add to row…":
+                            Rows.addTo(this, cfg, t.item, this::apply);
+                            break;
+                        case "Rename":
                             rename(t);
                             break;
-                        case 2:
+                        case "Remove from row":
+                            Rows.remove(cfg, t.kind, t.item.id);
+                            render(rowFor(t.kind));
+                            break;
+                        case "Hide":
                             Catalog.setShown(cfg, t.kind, t.item, false);
-                            render(app ? apps : inputs);
+                            render(rowFor(t.kind));
                             Toast.makeText(this, "Hidden. Bring it back from Options.", Toast.LENGTH_SHORT).show();
                             break;
                         default:
@@ -1097,7 +1212,10 @@ public final class Home extends Activity {
     private void shift(int by) {
         ViewGroup strip = (ViewGroup) moving.getParent();
         int from = strip.indexOfChild(moving), to = from + by;
-        if (to < 0 || to >= strip.getChildCount()) return;
+        // The Add card stays last.
+        int end = strip.getChildCount();
+        if (end > 0 && ((Tile) strip.getChildAt(end - 1)).item.add) end--;
+        if (to < 0 || to >= end) return;
         ViewGroup.LayoutParams lp = moving.getLayoutParams();
         strip.removeViewAt(from);
         strip.addView(moving, to, lp);
@@ -1111,7 +1229,10 @@ public final class Home extends Activity {
         ViewGroup strip = (ViewGroup) t.getParent();
         if (strip == null) return;
         List<String> ids = new ArrayList<>();
-        for (int i = 0; i < strip.getChildCount(); i++) ids.add(((Tile) strip.getChildAt(i)).item.id);
+        for (int i = 0; i < strip.getChildCount(); i++) {
+            Item it = ((Tile) strip.getChildAt(i)).item;
+            if (!it.add) ids.add(it.id);
+        }
         Catalog.saveOrder(cfg, t.kind, ids);
         applied = cfg.version();
     }

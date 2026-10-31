@@ -39,7 +39,8 @@ public final class Picks extends NotificationListenerService {
     private static final int MAX = 12;
 
     static final class Pick {
-        final String key;
+        /** The package that posted it, so the banner can follow the app in focus. */
+        final String key, pkg;
         final CharSequence app, title, text;
         /** The notification's picture: the app's own card, title and badges drawn in. */
         final Drawable image;
@@ -49,9 +50,10 @@ public final class Picks extends NotificationListenerService {
         final PendingIntent open;
         final int rank, color;
 
-        Pick(String key, CharSequence app, CharSequence title, CharSequence text, Drawable image,
-                Uri backdropUri, PendingIntent open, int rank, int color) {
+        Pick(String key, String pkg, CharSequence app, CharSequence title, CharSequence text,
+                Drawable image, Uri backdropUri, PendingIntent open, int rank, int color) {
             this.key = key;
+            this.pkg = pkg;
             this.app = app;
             this.title = title;
             this.text = text;
@@ -74,6 +76,15 @@ public final class Picks extends NotificationListenerService {
 
     static List<Pick> current() {
         return current;
+    }
+
+    /** The suggestions {@code pkg} posted, or all of them when it posted none. */
+    static List<Pick> from(String pkg) {
+        List<Pick> own = new ArrayList<>();
+        for (Pick p : current) {
+            if (p.pkg.equals(pkg)) own.add(p);
+        }
+        return own.isEmpty() ? current : own;
     }
 
     /** {@code r} runs after every change while it is set; null stops it. */
@@ -187,7 +198,7 @@ public final class Picks extends NotificationListenerService {
             }
         }
         String background = x.getString("android.backgroundImageUri");
-        return new Pick(sbn.getKey(), app, title, x.getCharSequence(Notification.EXTRA_TEXT),
+        return new Pick(sbn.getKey(), sbn.getPackageName(), app, title, x.getCharSequence(Notification.EXTRA_TEXT),
                 image, TextUtils.isEmpty(background) ? null : Uri.parse(background),
                 n.contentIntent, x.getInt("com.amazon.extra.RANK", Integer.MAX_VALUE), n.color);
     }

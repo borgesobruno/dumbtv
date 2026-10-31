@@ -42,10 +42,11 @@ final class Tile extends View {
         this.title = title;
         this.cardW = cardW;
         this.cardH = cardH;
-        boolean app = Catalog.APPS.equals(kind);
-        afterglow = app && "afterglow".equals(Config.get(c).get(Config.TILE_STYLE))
-                ? new AfterglowTile(c, item.id, title, accent) : null;
-        labelH = app && afterglow == null ? Ui.dp(c, 26) : 0;
+        boolean app = Catalog.isApps(kind) && !item.add;
+        boolean glow = "afterglow".equals(Config.get(c).get(Config.TILE_STYLE));
+        afterglow = app && glow ? new AfterglowTile(c, item.id, title, accent) : null;
+        // The Add card keeps the label space of its row, so a grid line stays even.
+        labelH = Catalog.isApps(kind) && !glow ? Ui.dp(c, 26) : 0;
         labelAlways = "always".equals(labels);
         labelOnFocus = "focus".equals(labels);
         radius = Ui.dp(c, 10);
@@ -121,7 +122,7 @@ final class Tile extends View {
             icon.setBounds(left, top, left + size, top + size);
             icon.draw(canvas);
             drawLine(canvas, inner, cardW / 2f, cardH - cardH * 13 / 100f);
-        } else if (!Catalog.APPS.equals(kind)) {
+        } else if (!Catalog.isApps(kind) || item.add) {
             drawLine(canvas, inner, cardW / 2f, cardH / 2f - (inner.ascent() + inner.descent()) / 2);
         }
         if (moving) canvas.drawColor(0x99000000);

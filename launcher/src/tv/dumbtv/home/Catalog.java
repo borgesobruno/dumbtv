@@ -23,6 +23,11 @@ final class Catalog {
 
     private Catalog() {}
 
+    /** Whether tiles of {@code kind} are apps: the Apps row or one the owner made. */
+    static boolean isApps(String kind) {
+        return APPS.equals(kind) || Rows.custom(kind);
+    }
+
     /** Every launchable app, TV apps first; drawables are left for {@link #art}. */
     static List<Item> apps(Context c) {
         PackageManager pm = c.getPackageManager();
@@ -112,8 +117,17 @@ final class Catalog {
 
     /** As above, then newest first by {@code recent} (package to last-used time) when it is set. */
     static List<Item> visible(Config cfg, String kind, List<Item> all, Map<String, Long> recent) {
-        List<String> order = cfg.list(kind + ".order");
         List<Item> out = new ArrayList<>();
+        if (Rows.custom(kind)) {
+            // A row the owner made holds exactly its own apps, in its own order.
+            for (String id : Rows.apps(cfg, kind)) {
+                for (Item it : all) {
+                    if (it.id.equals(id)) out.add(it);
+                }
+            }
+            return out;
+        }
+        List<String> order = cfg.list(kind + ".order");
         for (Item it : all) {
             if (shown(cfg, kind, it)) out.add(it);
         }
@@ -130,6 +144,10 @@ final class Catalog {
 
     /** Saves {@code ids} as the new order, keeping the old positions of hidden items after them. */
     static void saveOrder(Config cfg, String kind, List<String> ids) {
+        if (Rows.custom(kind)) {
+            Rows.setApps(cfg, kind, ids);
+            return;
+        }
         List<String> order = new ArrayList<>(ids);
         for (String id : cfg.list(kind + ".order")) {
             if (!order.contains(id)) order.add(id);
