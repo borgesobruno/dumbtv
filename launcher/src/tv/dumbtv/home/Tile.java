@@ -173,18 +173,15 @@ final class Tile extends View {
         faceBanner = banner;
         faceIcon = icon;
         if ("tile".equals(Config.get(getContext()).get(Config.RING))) {
-            // A light two-colour gradient on a gentle slant: the main colour of the art's left
-            // half to that of its right half, the second drawn halfway back to the first.
+            // A light two-colour gradient on a gentle slant: the art's two main colours when it
+            // has two, otherwise its one colour going to a softened (whitened) version of itself.
             Bitmap small = Bitmap.createScaledBitmap(face, 32, 18, true);
-            int[] left = new int[16 * 18], right = new int[16 * 18];
-            small.getPixels(left, 0, 16, 0, 0, 16, 18);
-            small.getPixels(right, 0, 16, 16, 0, 16, 18);
+            int[] px = new int[32 * 18];
+            small.getPixels(px, 0, 32, 0, 0, 32, 18);
             small.recycle();
-            int a = bright(FocusColor.representative(left));
-            int b = mix(a, bright(FocusColor.representative(right)), 0.5f);
-            // Art of one colour gave two ends too alike to see: every ring gets a visible,
-            // still gentle, second end, a nearby hue a little lighter.
-            if (distance(a, b) < 70) b = neighbour(a);
+            int[] two = mainColours(px);
+            int a = bright(two[0]);
+            int b = two[1] != 0 ? bright(two[1]) : mix(a, 0xFFFFFFFF, 0.45f);
             ring.setShader(new LinearGradient(0, cardH * 0.2f, cardW, cardH * 0.8f, a, b, Shader.TileMode.CLAMP));
         }
     }
@@ -202,20 +199,40 @@ final class Tile extends View {
         return Color.HSVToColor(hsv);
     }
 
-    private static int distance(int x, int y) {
-        return Math.abs(Color.red(x) - Color.red(y)) + Math.abs(Color.green(x) - Color.green(y))
-                + Math.abs(Color.blue(x) - Color.blue(y));
-    }
-
-    /** {@code color} turned 28 degrees round the colour wheel and a little lighter; grey stays grey, lighter. */
-    private static int neighbour(int color) {
-        float[] hsv = new float[3];
-        Color.colorToHSV(color, hsv);
-        if (hsv[1] < 0.15f) return mix(color, 0xFF9AA4B2, 0.55f);
-        hsv[0] = (hsv[0] + 28f) % 360f;
-        hsv[1] = Math.max(0f, hsv[1] - 0.12f);
-        hsv[2] = 1f;
-        return Color.HSVToColor(hsv);
+    /**
+     * The art's main colour and, when it has one, a second: the two heaviest of twelve hue
+     * groups plus one for greys and whites (which count less), saturated pixels counting most.
+     * The second must weigh at least a fifth of the first; otherwise it is 0.
+     */
+    static int[] mainColours(int[] px) {
+        float[] w = new float[13], r = new float[13], g = new float[13], bl = new float[13];
+        for (int c : px) {
+            int alpha = c >>> 24;
+            if (alpha < 96) continue;
+            float[] hsv = new float[3];
+            Color.colorToHSV(c, hsv);
+            int bin = hsv[1] < 0.15f || hsv[2] < 0.12f ? 0 : 1 + (int) (hsv[0] / 30f) % 12;
+            float weight = (alpha / 255f) * (bin == 0 ? 0.35f : 0.5f + hsv[1] * 1.5f);
+            w[bin] += weight;
+            r[bin] += Color.red(c) * weight;
+            g[bin] += Color.green(c) * weight;
+            bl[bin] += Color.blue(c) * weight;
+        }
+        int first = -1, second = -1;
+        for (int i = 0; i < 13; i++) {
+            if (w[i] <= 0) continue;
+            if (first < 0 || w[i] > w[first]) {
+                second = first;
+                first = i;
+            } else if (second < 0 || w[i] > w[second]) {
+                second = i;
+            }
+        }
+        if (first < 0) return new int[] {0xFFE8E8EA, 0};
+        int one = Color.rgb(Math.round(r[first] / w[first]), Math.round(g[first] / w[first]), Math.round(bl[first] / w[first]));
+        if (second < 0 || w[second] < w[first] * 0.2f) return new int[] {one, 0};
+        int other = Color.rgb(Math.round(r[second] / w[second]), Math.round(g[second] / w[second]), Math.round(bl[second] / w[second]));
+        return new int[] {one, other};
     }
 
     private static int mix(int from, int to, float t) {
