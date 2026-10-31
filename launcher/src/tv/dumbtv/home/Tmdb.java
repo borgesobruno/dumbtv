@@ -24,10 +24,13 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.util.ArrayList;
+import java.text.SimpleDateFormat;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -252,6 +255,10 @@ final class Tmdb {
             for (int i = 0; i < r.length(); i++) offered.add(r.getJSONObject(i));
         }
 
+        // The six-hour window this refresh falls in: it seeds the draw, so each refresh differs.
+        long window = System.currentTimeMillis() / FRESH_MS;
+        SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
+        String since = day.format(new Date(System.currentTimeMillis() - 183L * 24 * 60 * 60 * 1000));
         File dir = new File(c.getCacheDir(), "tmdb");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("no cache dir");
         Set<String> kept = new HashSet<>(), seen = new HashSet<>();
@@ -269,15 +276,31 @@ final class Tmdb {
             if (launch == null) continue; // not installed
             int id = providerId(offered, s.names);
             if (id < 0) continue;
-            List<JSONObject> titles = new ArrayList<>();
+            // Two pools: what is popular on the service (two pages each of series and films), and
+            // what came out in the last six months. Each refresh draws a different few from both,
+            // still leaning towards the most popular, so the banner does not show the same
+            // classics every evening.
+            String base = "?watch_region=" + region + "&with_watch_providers=" + id
+                    + "&with_watch_monetization_types=flatrate&include_adult=false&sort_by=popularity.desc"
+                    + "&language=" + language;
+            List<JSONObject> popular = new ArrayList<>(), recent = new ArrayList<>();
             for (String type : new String[] {"tv", "movie"}) {
-                JSONArray r = get(key, "/discover/" + type + "?watch_region=" + region
-                        + "&with_watch_providers=" + id + "&with_watch_monetization_types=flatrate"
-                        + "&sort_by=popularity.desc&include_adult=false&language=" + language)
-                        .getJSONArray("results");
-                for (int i = 0; i < r.length(); i++) titles.add(r.getJSONObject(i).put("_type", type));
+                for (int page = 1; page <= 2; page++) {
+                    collect(popular, get(key, "/discover/" + type + base + "&page=" + page), type);
+                }
+                String from = "tv".equals(type) ? "&first_air_date.gte=" : "&primary_release_date.gte=";
+                collect(recent, get(key, "/discover/" + type + base + from + since), type);
             }
-            Collections.sort(titles, (a, b) -> Double.compare(b.optDouble("popularity"), a.optDouble("popularity")));
+            byPopularity(popular);
+            byPopularity(recent);
+            Random draw = new Random(window * 31 + id);
+            List<JSONObject> newer = pick(recent, PER_SERVICE, draw), known = pick(popular, PER_SERVICE * 2, draw);
+            // New and popular in turn; the rest of the longer list fills in what turns out unusable.
+            List<JSONObject> titles = new ArrayList<>();
+            for (int i = 0; i < Math.max(newer.size(), known.size()); i++) {
+                if (i < newer.size()) titles.add(newer.get(i));
+                if (i < known.size()) titles.add(known.get(i));
+            }
             List<Picks.Pick> mine = new ArrayList<>();
             for (JSONObject t : titles) {
                 if (mine.size() >= PER_SERVICE) break;
@@ -303,6 +326,41 @@ final class Tmdb {
             }
         }
         return Picks.interleave(lists);
+    }
+
+    private static void collect(List<JSONObject> into, JSONObject page, String type) throws JSONException {
+        JSONArray r = page.getJSONArray("results");
+        for (int i = 0; i < r.length(); i++) into.add(r.getJSONObject(i).put("_type", type));
+    }
+
+    private static void byPopularity(List<JSONObject> titles) {
+        Collections.sort(titles, (a, b) -> Double.compare(b.optDouble("popularity"), a.optDouble("popularity")));
+    }
+
+    /**
+     * Up to {@code n} of {@code ranked}, drawn without repeats, each with a chance that falls off
+     * with its rank (1 / (rank + 4)): the top titles come up often, the rest in turn.
+     */
+    private static List<JSONObject> pick(List<JSONObject> ranked, int n, Random draw) {
+        List<JSONObject> left = new ArrayList<>(ranked), out = new ArrayList<>();
+        List<Integer> ranks = new ArrayList<>();
+        for (int i = 0; i < left.size(); i++) ranks.add(i);
+        while (out.size() < n && !left.isEmpty()) {
+            double total = 0;
+            for (int r : ranks) total += 1.0 / (r + 4);
+            double at = draw.nextDouble() * total;
+            int chosen = left.size() - 1;
+            for (int i = 0; i < left.size(); i++) {
+                at -= 1.0 / (ranks.get(i) + 4);
+                if (at <= 0) {
+                    chosen = i;
+                    break;
+                }
+            }
+            out.add(left.remove(chosen));
+            ranks.remove(chosen);
+        }
+        return out;
     }
 
     private static int providerId(List<JSONObject> offered, String[] names) {
