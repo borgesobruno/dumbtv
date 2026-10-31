@@ -169,7 +169,8 @@ public final class Home extends Activity {
             strip = new LinearLayout(Home.this);
             strip.setClipChildren(false);
             strip.setClipToPadding(false);
-            strip.setPadding(bleed, dp(12), bleed, dp(8));
+            // TILE_TOP above the tiles: with the title's own padding, about half the old gap.
+            strip.setPadding(bleed, dp(TILE_TOP), bleed, dp(8));
             scroll = new HorizontalScrollView(Home.this) {
                 /** Keeps the focused tile centered, except near either end of the row. */
                 @Override
@@ -188,7 +189,7 @@ public final class Home extends Activity {
             scroll.setPadding(edge - bleed, 0, edge - bleed, 0);
             scroll.addView(strip, new FrameLayout.LayoutParams(WRAP, WRAP));
             grid = new Grid(Home.this);
-            grid.setPadding(edge, dp(12), edge, dp(8));
+            grid.setPadding(edge, dp(TILE_TOP), edge, dp(8));
             attach(parent, at);
         }
 
@@ -448,7 +449,7 @@ public final class Home extends Activity {
                 for (int i = 0; i < row.grid.getChildCount(); i++) {
                     View t = row.grid.getChildAt(i);
                     if (t.getTop() == lastTop) continue;
-                    int start = lastTop == Integer.MIN_VALUE ? topIn(row.title, content) : gridTop + t.getTop() - dp(12);
+                    int start = lastTop == Integer.MIN_VALUE ? topIn(row.title, content) : gridTop + t.getTop() - dp(TILE_TOP);
                     lastTop = t.getTop();
                     rows.add(new int[] {start, gridTop + t.getBottom() + dp(8)});
                 }
@@ -688,6 +689,8 @@ public final class Home extends Activity {
         return root;
     }
 
+    /** Space between a row's title and its tiles, in dp. */
+    private static final int TILE_TOP = 3;
     /** Diameter of the + button, in dp. */
     private static final int PLUS = 38;
     /** Id of the "+ Add apps" card at the end of each app row. */
