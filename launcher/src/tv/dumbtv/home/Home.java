@@ -576,10 +576,13 @@ public final class Home extends Activity {
         head.setGravity(Gravity.END);
         clock = Ui.text(this, 30, Ui.TEXT, Ui.MEDIUM);
         clock.setShadowLayer(dp(8), 0, 0, 0x99000000);
+        // Each line is as wide as the column, so the text itself is set to the right edge.
+        clock.setGravity(Gravity.END);
         head.addView(clock);
         date = Ui.text(this, 15, Ui.MUTED, Ui.MEDIUM);
         date.setShadowLayer(dp(6), 0, 0, 0x99000000);
-        date.setPadding(0, dp(4), dp(1), 0);
+        date.setPadding(0, dp(4), 0, 0);
+        date.setGravity(Gravity.END);
         head.addView(date);
         meter = new Meter(this);
         meter.setVisibility(View.GONE);
@@ -766,7 +769,10 @@ public final class Home extends Activity {
         plusIcon.setAccent(accent);
         showPicks();
         syncRows();
-        for (Row r : rows) render(r);
+        for (Row r : rows) {
+            r.title.setText(Rows.title(cfg, r.kind).toUpperCase(Locale.ROOT));
+            render(r);
+        }
         background();
         tick();
     }
@@ -1144,6 +1150,8 @@ public final class Home extends Activity {
         if (app) actions.add("Add to row…");
         actions.add("Rename");
         actions.add(mine ? "Remove from row" : "Hide");
+        actions.add("Rename row…");
+        if (mine) actions.add("Row options…");
         if (app) actions.add("App info");
         new AlertDialog.Builder(this, Ui.DIALOG)
                 .setTitle(Catalog.label(cfg, t.item))
@@ -1168,6 +1176,15 @@ public final class Home extends Activity {
                         case "Remove from row":
                             Rows.remove(cfg, t.kind, t.item.id);
                             render(rowFor(t.kind));
+                            break;
+                        case "Rename row…":
+                            Rows.askName(this, "Rename row", Rows.title(cfg, t.kind), name -> {
+                                Rows.retitle(cfg, t.kind, name);
+                                apply();
+                            });
+                            break;
+                        case "Row options…":
+                            Rows.manage(this, cfg, t.kind, this::apply);
                             break;
                         case "Hide":
                             Catalog.setShown(cfg, t.kind, t.item, false);

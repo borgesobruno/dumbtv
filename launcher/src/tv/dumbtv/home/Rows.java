@@ -37,6 +37,18 @@ final class Rows {
         return cfg.get(kind + ".name", "Row");
     }
 
+    /** The heading of any row: the owner's name for it, or Apps and Inputs by default. */
+    static String title(Config cfg, String kind) {
+        if (custom(kind)) return name(cfg, kind);
+        return cfg.get(kind + ".title", Catalog.APPS.equals(kind) ? "Apps" : "Inputs");
+    }
+
+    /** Renames any row, Apps and Inputs included. Options › Reset gives those two theirs back. */
+    static void retitle(Config cfg, String kind, String name) {
+        if (custom(kind)) rename(cfg, kind, name);
+        else cfg.set(kind + ".title", name);
+    }
+
     static List<String> apps(Config cfg, String kind) {
         return cfg.list(kind + ".apps");
     }
