@@ -670,7 +670,8 @@ public final class Home extends Activity {
         // Each line is as wide as the column, so the text itself is set to the right edge.
         clock.setGravity(Gravity.END);
         head.addView(clock);
-        date = Ui.text(this, 15, Ui.MUTED, Ui.MEDIUM);
+        // As the app names under the tiles.
+        date = Ui.text(this, 13, Ui.TEXT, Ui.MEDIUM);
         date.setShadowLayer(dp(6), 0, 0, 0x99000000);
         date.setPadding(0, dp(4), 0, 0);
         date.setGravity(Gravity.END);

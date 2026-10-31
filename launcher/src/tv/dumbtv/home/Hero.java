@@ -35,8 +35,8 @@ import java.util.function.Consumer;
  * artwork of one suggestion from {@link Picks} fills the right of the screen and fades into
  * whatever background is behind it, with the title, summary and an Open button on the left.
  * The clock and the + button sit on top of it (Home lays them out). Left and right step
- * through the suggestions, OK opens the one shown, and it moves on by itself every few seconds
- * while it does not have the focus.
+ * through the suggestions, OK opens the one shown, and it moves on by itself every few seconds,
+ * a little slower while it has the focus.
  *
  * Moving on cross-fades the artwork, slides the text across, and slides the long dot of the
  * suggestion shown to the next one; that dot fills up as its time runs.
@@ -47,6 +47,8 @@ final class Hero extends android.view.View {
     /** Where the artwork starts, as a share of the width; it is fully faded in by ART_SOLID. */
     private static final float ART_LEFT = 0.30f, ART_SOLID = 0.62f;
     private static final long TRANSITION_MS = 520;
+    /** Extra time on each suggestion while the banner has the focus; it keeps moving all the same. */
+    private static final long FOCUSED_EXTRA_MS = 5000;
 
     /** One suggestion as drawn: its faded artwork and its laid-out text. */
     private final class Slide {
@@ -88,9 +90,9 @@ final class Hero extends android.view.View {
     private final Runnable advance = new Runnable() {
         @Override
         public void run() {
-            if (!isFocused()) step(1);
+            step(1);
             tickAt = SystemClock.uptimeMillis();
-            postDelayed(this, advanceMs);
+            postDelayed(this, turn());
         }
     };
 
@@ -182,8 +184,13 @@ final class Hero extends android.view.View {
         running = true;
         removeCallbacks(advance);
         tickAt = SystemClock.uptimeMillis();
-        if (advanceMs > 0) postDelayed(advance, advanceMs);
+        if (advanceMs > 0) postDelayed(advance, turn());
         invalidate();
+    }
+
+    /** Time on one suggestion: the chosen speed, and FOCUSED_EXTRA_MS more while the banner has the focus. */
+    private long turn() {
+        return advanceMs + (isFocused() ? FOCUSED_EXTRA_MS : 0);
     }
 
     void stop() {
@@ -272,6 +279,7 @@ final class Hero extends android.view.View {
     @Override
     protected void onFocusChanged(boolean focused, int direction, android.graphics.Rect previous) {
         super.onFocusChanged(focused, direction, previous);
+        if (running) start(); // a fresh turn, at the length that now applies
         invalidate();
     }
 
@@ -339,8 +347,8 @@ final class Hero extends android.view.View {
     private void drawDots(Canvas canvas, float y, boolean focused) {
         float d = Ui.dp(getContext(), 6), wide = Ui.dp(getContext(), 24), gap = Ui.dp(getContext(), 6);
         float x = left;
-        boolean timed = running && advanceMs > 0 && !focused;
-        float filled = timed ? Math.min(1f, (SystemClock.uptimeMillis() - tickAt) / (float) advanceMs) : 1f;
+        boolean timed = running && advanceMs > 0;
+        float filled = timed ? Math.min(1f, (SystemClock.uptimeMillis() - tickAt) / (float) turn()) : 1f;
         for (int i = 0; i < picks.size(); i++) {
             float grow = i == index ? shift : i == from && shift < 1f ? 1f - shift : 0f;
             float width = d + (wide - d) * grow;
