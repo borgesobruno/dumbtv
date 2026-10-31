@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -70,7 +71,35 @@ final class Rows {
         cfg.set(kind + ".name", name);
     }
 
+    /** home.conf key: "off" once the Apps row was deleted; Options brings it back. */
+    static final String APPS_ROW = "apps.row";
+
+    /** Whether {@code kind} is on the home screen at all (Apps and Inputs can be taken off). */
+    static boolean shown(Config cfg, String kind) {
+        if (Catalog.APPS.equals(kind)) return !"off".equals(cfg.get(APPS_ROW, "on"));
+        if (Catalog.INPUTS.equals(kind)) return "on".equals(cfg.get(Config.INPUTS));
+        return true;
+    }
+
+    /** No row is the base one: any can go, as long as one is left. */
+    static boolean canDelete(Config cfg, String kind) {
+        int left = 0;
+        for (String k : order(cfg)) {
+            if (!k.equals(kind) && shown(cfg, k)) left++;
+        }
+        return left > 0;
+    }
+
+    /** Takes a row off: a row the owner made is gone; Apps and Inputs are hidden. */
     static void delete(Config cfg, String kind) {
+        if (Catalog.APPS.equals(kind)) {
+            cfg.set(APPS_ROW, "off");
+            return;
+        }
+        if (Catalog.INPUTS.equals(kind)) {
+            cfg.set(Config.INPUTS.key, "off");
+            return;
+        }
         List<String> ids = cfg.list(LIST);
         ids.remove(kind.substring(PREFIX.length()));
         cfg.set(kind + ".name", null);
@@ -208,7 +237,7 @@ final class Rows {
 
     /**
      * What can be done to any row: choose its apps (rows the owner made, and Apps, where it means
-     * shown or hidden), rename, move up or down, and delete (rows the owner made only).
+     * shown or hidden), rename, move up or down, and delete (any row but the last one left).
      * {@code done} runs after any change.
      */
     static void manage(Activity a, Config cfg, String kind, Runnable done) {
@@ -217,7 +246,7 @@ final class Rows {
         actions.add("Rename");
         actions.add("Move up");
         actions.add("Move down");
-        if (custom(kind)) actions.add("Delete row");
+        actions.add("Delete row");
         new AlertDialog.Builder(a, Ui.DIALOG)
                 .setTitle(title(cfg, kind))
                 .setItems(actions.toArray(new String[0]), (d, which) -> {
@@ -240,9 +269,15 @@ final class Rows {
                             done.run();
                             break;
                         default:
+                            if (!canDelete(cfg, kind)) {
+                                Toast.makeText(a, "This is the last row; it stays.", Toast.LENGTH_LONG).show();
+                                break;
+                            }
                             new AlertDialog.Builder(a, Ui.DIALOG)
                                     .setTitle("Delete " + title(cfg, kind) + "?")
-                                    .setMessage("The row goes; its apps stay installed and in All apps.")
+                                    .setMessage(custom(kind)
+                                            ? "The row goes; its apps stay installed and in All apps."
+                                            : "The row goes; Options brings it back.")
                                     .setPositiveButton("Delete", (x, y) -> {
                                         delete(cfg, kind);
                                         done.run();

@@ -1210,12 +1210,12 @@ public final class Home extends Activity {
         row.strip.removeAllViews();
         row.grid.removeAllViews();
 
-        boolean enabled = !Catalog.INPUTS.equals(row.kind) || "on".equals(cfg.get(Config.INPUTS));
+        boolean enabled = Rows.shown(cfg, row.kind);
         List<Item> shown = enabled ? Catalog.visible(cfg, row.kind, row.all, recentFor(row.kind))
                 : new ArrayList<>();
         boolean appRow = Catalog.isApps(row.kind);
         // Every app row ends with a card that adds apps to it, unless the child lock is on.
-        boolean addCard = appRow && !locked();
+        boolean addCard = appRow && enabled && !locked();
         if (addCard) {
             Item add = new Item(ADD, "+  Add apps", null);
             add.add = true;
@@ -1277,8 +1277,13 @@ public final class Home extends Activity {
         io.execute(() -> {
             Catalog.art(getPackageManager(), it, cornerIcon);
             ui.post(() -> {
-                ViewGroup tiles = apps.tiles();
-                for (int i = 0; i < tiles.getChildCount(); i++) tiles.getChildAt(i).invalidate();
+                // Every app row, not only Apps: an app in a row the owner made otherwise showed
+                // its art only once something redrew its tile, such as the focus passing over.
+                for (Row r : rows) {
+                    if (!Catalog.isApps(r.kind)) continue;
+                    ViewGroup tiles = r.tiles();
+                    for (int i = 0; i < tiles.getChildCount(); i++) tiles.getChildAt(i).invalidate();
+                }
                 if (focusedItem() == it) focusBackground(it);
             });
         });

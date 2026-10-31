@@ -221,6 +221,12 @@ public final class Options extends Activity {
             fillRows(true);
             Rows.pickApps(this, cfg, kind, Catalog.apps(this), () -> fillRows(true));
         })));
+        if (!Rows.shown(cfg, Catalog.APPS)) {
+            rowsBox.addView(action("Show the Apps row", () -> {
+                cfg.set(Rows.APPS_ROW, null);
+                fillRows(true);
+            }));
+        }
         for (String kind : Rows.kinds(cfg)) {
             int n = Rows.apps(cfg, kind).size();
             rowsBox.addView(action("Row: " + Rows.name(cfg, kind) + "  ·  " + n + (n == 1 ? " app" : " apps"),
