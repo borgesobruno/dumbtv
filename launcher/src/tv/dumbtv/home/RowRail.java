@@ -10,7 +10,7 @@ import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 
 /**
- * The column of dots left of the rows: one per row, the row in focus drawn long, sliding to the
+ * The column of dots left of the rows, under the tiles: one per row, the row in focus drawn long, sliding to the
  * next as the focus moves, on a dark capsule. It takes the focus from the first tile of a row
  * (the capsule lightens), and while a row is being moved arrows show above and below.
  */
@@ -34,10 +34,14 @@ final class RowRail extends View {
         setFocusable(false);
     }
 
-    /** {@code count} rows, the one at {@code index} current; the long dot slides when it moves. */
-    void show(int count, int index) {
-        if (count == this.count && index == this.index) return;
-        boolean animate = count == this.count && this.index >= 0 && isShown();
+    /**
+     * {@code count} rows, the one at {@code index} current; the long dot slides when it moves.
+     * True when the focus went to another row (not on the first show, nor when rows came or went).
+     */
+    boolean show(int count, int index) {
+        if (count == this.count && index == this.index) return false;
+        boolean moved = count == this.count && this.count > 0;
+        boolean animate = moved && this.index >= 0 && isShown() && getAlpha() > 0f;
         from = animate ? this.index : -1;
         boolean resize = count != this.count;
         this.count = count;
@@ -59,6 +63,7 @@ final class RowRail extends View {
         setVisibility(count > 1 ? VISIBLE : INVISIBLE);
         if (resize) requestLayout();
         invalidate();
+        return moved;
     }
 
     void setMoving(boolean on) {
@@ -90,31 +95,27 @@ final class RowRail extends View {
         capsule.setColor(isFocused() ? 0xFF2A2B30 : 0x99101113);
         bar.set(0, arrows, getWidth(), arrows + h + pad * 2);
         canvas.drawRoundRect(bar, getWidth() / 2f, getWidth() / 2f, capsule);
-        float activeTop = 0, activeBottom = 0;
         for (int i = 0; i < count; i++) {
             float grow = i == index ? shift : i == from && shift < 1f ? 1f - shift : 0f;
             float len = d + (tall - d) * grow;
             bar.set(x, y, x + d, y + len);
             dot.setColor(i == index ? Ui.TEXT : grow > 0 ? 0x59FFFFFF : 0x33FFFFFF);
             canvas.drawRoundRect(bar, d / 2, d / 2, dot);
-            if (i == index) {
-                activeTop = y;
-                activeBottom = y + len;
-            }
             y += len + gap;
         }
         if (moving) {
-            float cx = x + d / 2, w = Ui.dp(getContext(), 5), hh = Ui.dp(getContext(), 4);
-            float g = Ui.dp(getContext(), 6);
+            // Above and below the capsule, in the room kept for them, clear of the dots.
+            float cx = getWidth() / 2f, w = Ui.dp(getContext(), 5), hh = Ui.dp(getContext(), 5);
+            float topBase = arrows - Ui.dp(getContext(), 4), bottomBase = arrows + h + pad * 2 + Ui.dp(getContext(), 4);
             dot.setColor(Ui.TEXT);
             arrow.reset();
-            arrow.moveTo(cx, activeTop - g - hh);
-            arrow.lineTo(cx - w, activeTop - g);
-            arrow.lineTo(cx + w, activeTop - g);
+            arrow.moveTo(cx, topBase - hh);
+            arrow.lineTo(cx - w, topBase);
+            arrow.lineTo(cx + w, topBase);
             arrow.close();
-            arrow.moveTo(cx, activeBottom + g + hh);
-            arrow.lineTo(cx - w, activeBottom + g);
-            arrow.lineTo(cx + w, activeBottom + g);
+            arrow.moveTo(cx, bottomBase + hh);
+            arrow.lineTo(cx - w, bottomBase);
+            arrow.lineTo(cx + w, bottomBase);
             arrow.close();
             canvas.drawPath(arrow, dot);
         }

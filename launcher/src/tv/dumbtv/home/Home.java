@@ -158,7 +158,6 @@ public final class Home extends Activity {
             title = Ui.text(Home.this, 12, Ui.FAINT, Ui.MEDIUM);
             title.setText(name.toUpperCase(Locale.ROOT));
             title.setLetterSpacing(0.14f);
-            // Padded for the pill it becomes while the row is picked on the rail.
             title.setPadding(dp(16), dp(7), dp(16), dp(7));
             strip = new LinearLayout(Home.this);
             strip.setClipChildren(false);
@@ -536,11 +535,13 @@ public final class Home extends Activity {
         fixedSlot.setClipChildren(false);
         page.addView(fixedSlot, new LinearLayout.LayoutParams(MATCH, WRAP));
         FrameLayout rowsArea = new FrameLayout(this);
-        rowsArea.addView(scroll, new FrameLayout.LayoutParams(MATCH, MATCH));
+        // The rail first, so tiles scrolled to the left edge pass over it.
         rail = new RowRail(this);
+        rail.setAlpha(0f);
         FrameLayout.LayoutParams side = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START | Gravity.CENTER_VERTICAL);
         side.leftMargin = dp(16);
         rowsArea.addView(rail, side);
+        rowsArea.addView(scroll, new FrameLayout.LayoutParams(MATCH, MATCH));
         rail.setOnFocusChangeListener((v, has) -> {
             if (!has) {
                 rail.setFocusable(false);
@@ -553,6 +554,7 @@ public final class Home extends Activity {
                 focusBackground(null);
             }
             updateRail();
+            flashRail();
         });
         rail.setOnKeyListener((v, code, e) -> railKey(code, e));
         page.addView(rowsArea, new LinearLayout.LayoutParams(MATCH, 0, 1f));
@@ -788,14 +790,11 @@ public final class Home extends Activity {
         return null;
     }
 
-    /** A row's title: faint normally, a pill while it is picked on the rail, arrows while it moves. */
+    /** A row's title, in the row's current name. The rail shows which row is picked or moving. */
     private void styleTitle(Row r) {
-        boolean has = r == railRow;
-        String name = Rows.title(cfg, r.kind).toUpperCase(Locale.ROOT);
-        r.title.setText(movingRow == r ? "▲  " + name + "  ▼" : name);
-        // A pill in the colour of the input cards; GradientDrawable caps the radius at half the height.
-        r.title.setTextColor(has ? Ui.TEXT : Ui.FAINT);
-        r.title.setBackground(has ? Ui.round(0xFF17181B, dp(100)) : null);
+        r.title.setText(Rows.title(cfg, r.kind).toUpperCase(Locale.ROOT));
+        r.title.setTextColor(Ui.FAINT);
+        r.title.setBackground(null);
     }
 
     private void rowMenu(Row r) {
@@ -900,7 +899,22 @@ public final class Home extends Activity {
             if (r.title.getVisibility() == View.VISIBLE && r.tiles().getChildCount() > 0) shown.add(r);
         }
         Row at = railRow != null ? railRow : rowFor(lastFocusedKind);
-        rail.show(locked() ? 0 : shown.size(), Math.max(0, shown.indexOf(at)));
+        if (rail.show(locked() ? 0 : shown.size(), Math.max(0, shown.indexOf(at)))) flashRail();
+    }
+
+    private final Runnable hideRail = () -> {
+        if (!rail.isFocused()) rail.animate().alpha(0f).setDuration(450).start();
+    };
+
+    /**
+     * Shows the rail for a moment, as the focus goes to another row, then fades it out. It
+     * stays while it has the focus.
+     */
+    private void flashRail() {
+        rail.animate().cancel();
+        rail.animate().alpha(1f).setDuration(150).start();
+        ui.removeCallbacks(hideRail);
+        if (!rail.isFocused()) ui.postDelayed(hideRail, 1100);
     }
 
     /**
