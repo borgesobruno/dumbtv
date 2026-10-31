@@ -271,7 +271,7 @@ final class Hero extends android.view.View {
         appLine = p.app.toString().toUpperCase(Locale.ROOT);
         boolean stremio = Tmdb.viaStremio(getContext(), p);
         pillLine = "Open in " + (stremio ? "Stremio" : p.app);
-        holdLine = stremio ? "Hold OK: " + p.app : null;
+        holdLine = stremio ? "Hold" : null;
         titleLayout = lines(p.title, titlePaint, room, 2);
         textLayout = TextUtils.isEmpty(p.text) ? null : lines(p.text, textPaint, room, 3);
         laidOutFor = index;
