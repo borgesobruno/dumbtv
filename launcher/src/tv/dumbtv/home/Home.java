@@ -1360,11 +1360,12 @@ public final class Home extends Activity {
         return null;
     }
 
+    /** Back, HOME and arriving land on the first tile of the top row, whichever row that is. */
     private void focusFirst() {
         for (Row r : rows) r.scroll.scrollTo(0, 0);
-        View first = apps.tiles().getChildAt(0);
-        if (first == null) first = inputs.tiles().getChildAt(0);
-        landed = apps.tiles().getChildCount() > 0;
+        Row top = neighbour(null, 1);
+        View first = top == null ? null : top.tiles().getChildAt(0);
+        landed = first != null;
         if (first == null) first = chips.get(0);
         first.requestFocus();
     }
