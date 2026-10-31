@@ -24,6 +24,7 @@ final class Meter extends View {
     private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int width, barH, gap;
+    private boolean alignEnd;
     private String label = "";
     private boolean low;
     private int accent = Ui.TEXT;
@@ -97,13 +98,21 @@ final class Meter extends View {
         setMeasuredDimension(width, text + gap + barH);
     }
 
+    /** Sets the text against the right edge, above the bar, as under a right-aligned clock. */
+    void setAlignEnd(boolean on) {
+        alignEnd = on;
+        invalidate();
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         float baseline = -value.ascent();
         String title = "Memory  ";
-        canvas.drawText(title, 0, baseline, name);
+        float titleW = name.measureText(title);
+        float x = alignEnd ? width - titleW - value.measureText(label) : 0;
+        canvas.drawText(title, x, baseline, name);
         value.setColor(low ? LOW_COLOR : Ui.MUTED);
-        canvas.drawText(label, name.measureText(title), baseline, value);
+        canvas.drawText(label, x + titleW, baseline, value);
         float top = getHeight() - barH, r = barH / 2f;
         canvas.drawRoundRect(0, top, width, top + barH, r, r, track);
         bar.setColor(low ? LOW_COLOR : accent);
