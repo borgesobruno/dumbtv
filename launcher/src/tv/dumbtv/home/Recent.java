@@ -18,12 +18,25 @@ import java.util.Map;
  */
 final class Recent {
     private static final String PREFS = "recent";
+    /** How many times each app was opened from this launcher, for All apps › Most used. */
+    private static final String USES = "uses";
     private static final long WINDOW_MS = 90L * 24 * 60 * 60 * 1000;
 
     private Recent() {}
 
     static void opened(Context c, String pkg) {
         prefs(c).edit().putLong(pkg, System.currentTimeMillis()).apply();
+        SharedPreferences uses = c.getSharedPreferences(USES, Context.MODE_PRIVATE);
+        uses.edit().putInt(pkg, uses.getInt(pkg, 0) + 1).apply();
+    }
+
+    /** Opens per package. A count only grows by one per open, so the order it gives is steady. */
+    static Map<String, Integer> uses(Context c) {
+        Map<String, Integer> out = new HashMap<>();
+        for (Map.Entry<String, ?> e : c.getSharedPreferences(USES, Context.MODE_PRIVATE).getAll().entrySet()) {
+            if (e.getValue() instanceof Integer) out.put(e.getKey(), (Integer) e.getValue());
+        }
+        return out;
     }
 
     /** Last-used time per package. Does a binder call: call off the UI thread. */

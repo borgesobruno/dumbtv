@@ -22,6 +22,7 @@ import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.format.DateFormat;
 import android.text.style.RelativeSizeSpan;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -38,6 +39,7 @@ import android.widget.Toast;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -71,6 +73,7 @@ public final class Home extends Activity {
     private View tint;
     private TextView clock, date;
     private Meter meter;
+    private Hero hero;
     private Row apps, inputs;
     private Map<String, Long> recent = new HashMap<>();
     private Tile moving;
@@ -190,6 +193,7 @@ public final class Home extends Activity {
         f.addDataScheme("package");
         registerReceiver(packages, f);
         Keeper.start(this);
+        Picks.watch(this::showPicks);
         if (tv != null) tv.registerCallback(inputWatch, ui);
         firstApps(catalog, times);
         loadInputs();
@@ -231,6 +235,8 @@ public final class Home extends Activity {
         if (cfg.version() != applied) apply();
         else background();
         refreshRecent();
+        showPicks();
+        hero.start();
         IntentFilter f = new IntentFilter(Intent.ACTION_TIME_TICK);
         f.addAction(Intent.ACTION_TIME_CHANGED);
         f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
@@ -249,6 +255,7 @@ public final class Home extends Activity {
         resumed = false;
         stopColorAnimation();
         targetColor = 0;
+        hero.stop();
         unregisterReceiver(time);
         if (moving != null) stopMoving();
     }
@@ -256,6 +263,7 @@ public final class Home extends Activity {
     @Override
     protected void onDestroy() {
         unregisterReceiver(packages);
+        Picks.watch(null);
         if (tv != null) tv.unregisterCallback(inputWatch);
         io.shutdownNow();
         colorIo.shutdownNow();
@@ -469,7 +477,16 @@ public final class Home extends Activity {
         LinearLayout column = new LinearLayout(this) {
             @Override
             public View focusSearch(View focused, int direction) {
-                if (direction == View.FOCUS_DOWN && chips.contains(focused)) {
+                if (direction == View.FOCUS_DOWN && chips.contains(focused)
+                        && hero.getVisibility() == View.VISIBLE) {
+                    return hero;
+                }
+                // The + button lies over the banner rather than above it, so it is named here.
+                if (direction == View.FOCUS_UP && focused == hero
+                        && chips.get(0).getVisibility() == View.VISIBLE) {
+                    return chips.get(0);
+                }
+                if (direction == View.FOCUS_DOWN && (chips.contains(focused) || focused == hero)) {
                     View remembered = rememberedTile(lastFocusedKind);
                     if (remembered != null) return remembered;
                     View below = nearest(apps.tiles(), focused);
@@ -528,32 +545,52 @@ public final class Home extends Activity {
         column.setOrientation(LinearLayout.VERTICAL);
         column.setClipChildren(false);
         column.setClipToPadding(false);
-        column.setPadding(0, dp(40), 0, dp(32));
+        column.setPadding(0, 0, 0, dp(32));
         scroll.addView(column, new FrameLayout.LayoutParams(MATCH, WRAP));
+
+        // The top of the page: the suggestions banner edge to edge, with the clock and the +
+        // button over its top right corner. Without suggestions only that corner remains.
+        FrameLayout top = new FrameLayout(this);
+        top.setClipChildren(false);
+        top.setClipToPadding(false);
+        hero = new Hero(this);
+        hero.setOnFocusChangeListener((view, has) -> {
+            if (has) focusBackground(null);
+        });
+        top.addView(hero, new FrameLayout.LayoutParams(MATCH, WRAP));
 
         LinearLayout head = new LinearLayout(this);
         head.setClipChildren(false);
         head.setClipToPadding(false);
-        head.setGravity(Gravity.TOP);
-        head.setPadding(dp(56), 0, dp(56), dp(12));
+        head.setGravity(Gravity.TOP | Gravity.END);
+        head.setPadding(dp(56), dp(32), dp(56), dp(12));
         LinearLayout when = new LinearLayout(this);
         when.setOrientation(LinearLayout.VERTICAL);
-        clock = Ui.text(this, 52, Ui.TEXT, Ui.LIGHT);
-        date = Ui.text(this, 15, Ui.MUTED, Ui.MEDIUM);
-        date.setPadding(dp(2), dp(8), 0, 0);
+        when.setGravity(Gravity.END);
+        clock = Ui.text(this, 34, Ui.TEXT, Ui.LIGHT);
+        clock.setShadowLayer(dp(8), 0, 0, 0x99000000);
+        date = Ui.text(this, 14, Ui.MUTED, Ui.MEDIUM);
+        date.setShadowLayer(dp(6), 0, 0, 0x99000000);
+        date.setPadding(0, dp(6), dp(2), 0);
         when.addView(clock);
         when.addView(date);
         meter = new Meter(this);
         meter.setVisibility(View.GONE);
         LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(WRAP, WRAP);
         under.topMargin = dp(12);
-        under.leftMargin = dp(2);
         when.addView(meter, under);
-        head.addView(when, new LinearLayout.LayoutParams(0, WRAP, 1f));
-        head.addView(chip("Options", v -> startActivity(new Intent(this, Options.class))));
-        head.addView(chip("TV", v -> openSettings()));
-        head.addView(chip("All apps", v -> startActivity(new Intent(this, AllApps.class))));
-        column.addView(head, new LinearLayout.LayoutParams(MATCH, WRAP));
+        head.addView(when);
+        TextView plus = chip("+", v -> startActivity(new Intent(this, AllApps.class)));
+        plus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+        plus.setTypeface(Ui.LIGHT);
+        plus.setPadding(0, 0, 0, dp(3));
+        plus.setMinWidth(dp(44));
+        plus.setMinHeight(dp(44));
+        plus.setContentDescription("All apps");
+        ((LinearLayout.LayoutParams) plus.getLayoutParams()).leftMargin = dp(20);
+        head.addView(plus);
+        top.addView(head, new FrameLayout.LayoutParams(MATCH, WRAP));
+        column.addView(top, new LinearLayout.LayoutParams(MATCH, WRAP));
 
         apps = new Row(Catalog.APPS, "Apps", column);
         inputs = new Row(Catalog.INPUTS, "Inputs", column);
@@ -632,15 +669,23 @@ public final class Home extends Activity {
         applied = cfg.version();
         int accent = cfg.accent();
         for (TextView c : chips) {
-            Ui.focusStyle(c, accent, 0x14FFFFFF, dp(18));
+            Ui.focusStyle(c, accent, 0x29FFFFFF, dp(22));
             c.setVisibility(locked() ? View.GONE : View.VISIBLE);
         }
         meter.setVisibility("on".equals(cfg.get(Config.MEMORY)) ? View.VISIBLE : View.GONE);
         meter.setAccent(accent);
+        hero.setAccent(accent);
+        showPicks();
         render(apps);
         render(inputs);
         background();
         tick();
+    }
+
+    /** The suggestions banner, unless Options › Suggestions banner hides it. */
+    private void showPicks() {
+        hero.setPicks("off".equals(cfg.get(Config.PICKS))
+                ? Collections.<Picks.Pick>emptyList() : Picks.current());
     }
 
     /** Rebuilds the app list, keeping loaded art for every package except {@code changed}. */
@@ -955,11 +1000,12 @@ public final class Home extends Activity {
      * Fire OS answers the generic settings action with a stub that reopens Amazon's home, which
      * Guard then replaces with ours. The TV settings entry point opens the real settings screen.
      */
-    private void openSettings() {
+    static Intent settings(Context c) {
         Intent tvSettings = new Intent(Intent.ACTION_MAIN)
                 .addCategory("android.intent.category.LEANBACK_SETTINGS");
-        boolean found = tvSettings.resolveActivity(getPackageManager()) != null;
-        launch(found ? tvSettings : new Intent(Settings.ACTION_SETTINGS), null);
+        boolean found = tvSettings.resolveActivity(c.getPackageManager()) != null;
+        return (found ? tvSettings : new Intent(Settings.ACTION_SETTINGS))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
     }
 
     private void open(Tile t) {

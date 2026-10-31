@@ -82,6 +82,19 @@
             </intent-filter>
         </receiver>
 
+        <!-- Reads only the "recommendation" notifications apps post (Netflix's suggestions) for
+             the banner on the home screen. Bound once access is granted:
+             adb shell cmd notification allow_listener tv.dumbtv.home/tv.dumbtv.home.Picks -->
+        <service
+            android:name=".Picks"
+            android:label="@string/picks_label"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".Guard"
             android:label="@string/guard_label"
