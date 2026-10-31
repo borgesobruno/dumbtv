@@ -50,14 +50,19 @@ final class Tmdb {
     private static final long FRESH_MS = 6L * 60 * 60 * 1000;
     private static final int PER_SERVICE = 8;
 
-    /** An app, the names TMDB may give its service, the name shown, and a readable brand colour. */
+    /**
+     * A service: its app (the first of {@code pkgs} that can be launched; Prime Video is
+     * com.amazon.firebat on current Fire OS, com.amazon.avod on older builds), the name shown,
+     * a readable brand colour, and the names TMDB may give it.
+     */
     private static final class Service {
-        final String pkg, shown;
+        final String[] pkgs;
+        final String shown;
         final String[] names;
         final int color;
 
-        Service(String pkg, String shown, int color, String... names) {
-            this.pkg = pkg;
+        Service(String[] pkgs, String shown, int color, String... names) {
+            this.pkgs = pkgs;
             this.shown = shown;
             this.color = color;
             this.names = names;
@@ -66,12 +71,14 @@ final class Tmdb {
 
     // Netflix is left out on purpose: it posts its own suggestions, made for the person watching.
     private static final Service[] SERVICES = {
-        new Service("com.amazon.avod", "Prime Video", 0xFF1A98FF, "Amazon Prime Video", "Prime Video"),
-        new Service("com.disney.disneyplus", "Disney+", 0xFF5B8DFF, "Disney Plus", "Disney+"),
-        new Service("com.wbd.hbomax", "Max", 0xFF8C9BFF, "Max", "HBO Max"),
-        new Service("fr.tf1.mytf1", "TF1+", 0xFF5C86FF, "TF1+", "TF1"),
-        new Service("com.apple.atve.amazon.appletv", "Apple TV+", 0xFFE8E8E8, "Apple TV Plus", "Apple TV+"),
-        new Service("com.canal.android.canal", "CANAL+", 0xFFE8E8E8, "Canal+", "CANAL+"),
+        new Service(new String[] {"com.amazon.firebat", "com.amazon.avod"}, "Prime Video", 0xFF1A98FF,
+                "Amazon Prime Video", "Prime Video"),
+        new Service(new String[] {"com.disney.disneyplus"}, "Disney+", 0xFF5B8DFF, "Disney Plus", "Disney+"),
+        new Service(new String[] {"com.wbd.hbomax", "com.hbo.hbonow"}, "Max", 0xFF8C9BFF, "Max", "HBO Max"),
+        new Service(new String[] {"fr.tf1.mytf1"}, "TF1+", 0xFF5C86FF, "TF1+", "TF1"),
+        new Service(new String[] {"com.apple.atve.amazon.appletv"}, "Apple TV+", 0xFFE8E8E8,
+                "Apple TV Plus", "Apple TV+"),
+        new Service(new String[] {"com.canal.android.canal"}, "CANAL+", 0xFFE8E8E8, "Canal+", "CANAL+"),
     };
 
     private static final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -207,7 +214,15 @@ final class Tmdb {
         Set<String> kept = new HashSet<>(), seen = new HashSet<>();
         List<List<Picks.Pick>> lists = new ArrayList<>();
         for (Service s : SERVICES) {
-            Intent launch = launchIntent(pm, s.pkg);
+            String pkg = null;
+            Intent launch = null;
+            for (String candidate : s.pkgs) {
+                launch = launchIntent(pm, candidate);
+                if (launch != null) {
+                    pkg = candidate;
+                    break;
+                }
+            }
             if (launch == null) continue; // not installed
             int id = providerId(offered, s.names);
             if (id < 0) continue;
@@ -231,7 +246,7 @@ final class Tmdb {
                 File file = new File(dir, backdrop.replace("/", ""));
                 if (!file.exists()) download(IMAGES + backdrop, file);
                 kept.add(file.getName());
-                mine.add(new Picks.Pick("tmdb:" + t.optString("_type") + ":" + t.optInt("id"), s.pkg,
+                mine.add(new Picks.Pick("tmdb:" + t.optString("_type") + ":" + t.optInt("id"), pkg,
                         s.shown, title, t.optString("overview", ""), null, Uri.fromFile(file), null,
                         launch, mine.size(), s.color));
             }
