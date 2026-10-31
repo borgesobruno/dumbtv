@@ -18,7 +18,7 @@ import android.view.View;
 
 /** A card drawn in one pass: banner, or icon plus name, or an input name; focus ring on top. */
 final class Tile extends View {
-    private static final float FOCUS_SCALE = 1.08f;
+    private static final float FOCUS_SCALE = 1.04f;
 
     final Item item;
     final String kind;
@@ -135,9 +135,10 @@ final class Tile extends View {
             canvas.drawCircle(cardW - r * 3, r * 3, r, dot);
         }
         if (isFocused() || moving) {
-            float half = stroke / 2;
+            // Outside the card with a small gap, so no edge of the card shows beyond it.
+            float out = Ui.dp(getContext(), 1.5f) + stroke / 2;
             ring.setPathEffect(moving ? new DashPathEffect(new float[] {stroke * 3, stroke * 2}, 0) : null);
-            canvas.drawRoundRect(half, half, cardW - half, cardH - half, radius - half, radius - half, ring);
+            canvas.drawRoundRect(-out, -out, cardW + out, cardH + out, radius + out, radius + out, ring);
         }
         if (moving) drawArrows(canvas);
         boolean label = banner != null && (labelAlways || labelOnFocus && isFocused());

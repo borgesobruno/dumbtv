@@ -87,6 +87,9 @@ public final class Home extends Activity {
     private LinearLayout column;
     private FrameLayout top, fixedSlot;
     private ScrollView scroll;
+    private RowRail rail;
+    /** The row picked on the rail while it has the focus, or null. */
+    private Row railRow;
     private LinearLayout head;
     private PlusIcon plusIcon;
     /** The owner's rows as last built, to rebuild them only when Options changed them. */
@@ -155,18 +158,8 @@ public final class Home extends Activity {
             title = Ui.text(Home.this, 12, Ui.FAINT, Ui.MEDIUM);
             title.setText(name.toUpperCase(Locale.ROOT));
             title.setLetterSpacing(0.14f);
-            // Left of a row's first tile, the title takes the focus: OK there moves or renames
-            // the row. It is focusable only while it has the focus, so up and down skip it.
+            // Padded for the pill it becomes while the row is picked on the rail.
             title.setPadding(dp(16), dp(7), dp(16), dp(7));
-            title.setOnFocusChangeListener((v, has) -> {
-                if (!has) {
-                    title.setFocusable(false);
-                    if (movingRow == this) stopRowMove();
-                }
-                styleTitle(this);
-                if (has) focusBackground(null);
-            });
-            title.setOnClickListener(v -> rowMenu(this));
             strip = new LinearLayout(Home.this);
             strip.setClipChildren(false);
             strip.setClipToPadding(false);
@@ -350,24 +343,6 @@ public final class Home extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        if (movingRow != null) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN) {
-                int code = e.getKeyCode();
-                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    Row r = movingRow;
-                    Rows.move(cfg, r.kind, code == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
-                    syncRows();
-                    applied = cfg.version();
-                    r.title.setFocusable(true);
-                    r.title.requestFocus();
-                    movingRow = r;
-                    styleTitle(r);
-                } else {
-                    stopRowMove();
-                }
-            }
-            return true;
-        }
         if (moving == null) return super.dispatchKeyEvent(e);
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
             switch (e.getKeyCode()) {
@@ -560,29 +535,33 @@ public final class Home extends Activity {
         fixedSlot = new FrameLayout(this);
         fixedSlot.setClipChildren(false);
         page.addView(fixedSlot, new LinearLayout.LayoutParams(MATCH, WRAP));
-        page.addView(scroll, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+        FrameLayout rowsArea = new FrameLayout(this);
+        rowsArea.addView(scroll, new FrameLayout.LayoutParams(MATCH, MATCH));
+        rail = new RowRail(this);
+        FrameLayout.LayoutParams side = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START | Gravity.CENTER_VERTICAL);
+        side.leftMargin = dp(16);
+        rowsArea.addView(rail, side);
+        rail.setOnFocusChangeListener((v, has) -> {
+            if (!has) {
+                rail.setFocusable(false);
+                stopRowMove();
+                Row was = railRow;
+                railRow = null;
+                if (was != null) styleTitle(was);
+            } else if (railRow != null) {
+                styleTitle(railRow);
+                focusBackground(null);
+            }
+            updateRail();
+        });
+        rail.setOnKeyListener((v, code, e) -> railKey(code, e));
+        page.addView(rowsArea, new LinearLayout.LayoutParams(MATCH, 0, 1f));
         this.scroll = scroll;
         root.addView(page, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         column = new LinearLayout(this) {
             @Override
             public View focusSearch(View focused, int direction) {
-                Row titled = rowOfTitle(focused);
-                if (titled != null) {
-                    // Right goes back into the row; up and down go to the next row's title.
-                    if (direction == View.FOCUS_RIGHT) {
-                        View back = rememberedTile(titled.kind);
-                        if (back == null) back = titled.tiles().getChildAt(0);
-                        return back != null ? back : focused;
-                    }
-                    if (direction == View.FOCUS_UP || direction == View.FOCUS_DOWN) {
-                        Row next = neighbour(titled.kind, direction == View.FOCUS_DOWN ? 1 : -1);
-                        if (next == null) return focused;
-                        next.title.setFocusable(true);
-                        return next.title;
-                    }
-                    return focused;
-                }
                 if (focused instanceof Tile
                         && focused.getParent() instanceof ViewGroup) {
                     Tile tile = (Tile) focused;
@@ -598,9 +577,10 @@ public final class Home extends Activity {
                         boolean edge = grid ? idx % cols == 0 : idx == 0;
                         if (edge) {
                             Row row = rowFor(tile.kind);
-                            if (row == null || locked()) return focused;
-                            row.title.setFocusable(true);
-                            return row.title;
+                            if (row == null || locked() || rail.getVisibility() != View.VISIBLE) return focused;
+                            railRow = row;
+                            rail.setFocusable(true);
+                            return rail;
                         }
                     }
                     if (direction == View.FOCUS_RIGHT) {
@@ -808,16 +788,9 @@ public final class Home extends Activity {
         return null;
     }
 
-    private Row rowOfTitle(View v) {
-        for (Row r : rows) {
-            if (r.title == v) return r;
-        }
-        return null;
-    }
-
-    /** A row's title: faint normally, an accent chip with the focus, arrows while it moves. */
+    /** A row's title: faint normally, a pill while it is picked on the rail, arrows while it moves. */
     private void styleTitle(Row r) {
-        boolean has = r.title.isFocused();
+        boolean has = r == railRow;
         String name = Rows.title(cfg, r.kind).toUpperCase(Locale.ROOT);
         r.title.setText(movingRow == r ? "▲  " + name + "  ▼" : name);
         // A pill in the colour of the input cards; GradientDrawable caps the radius at half the height.
@@ -837,6 +810,7 @@ public final class Home extends Activity {
                     switch (actions.get(which)) {
                         case "Move row":
                             movingRow = r;
+                            rail.setMoving(true);
                             styleTitle(r);
                             Toast.makeText(this, "Up and down move the row. Any other key drops it.",
                                     Toast.LENGTH_SHORT).show();
@@ -857,7 +831,76 @@ public final class Home extends Activity {
     private void stopRowMove() {
         Row r = movingRow;
         movingRow = null;
+        rail.setMoving(false);
         if (r != null) styleTitle(r);
+    }
+
+    /**
+     * Keys on the rail: up and down pick the row above or below (or carry it, while it is being
+     * moved), OK opens the row's menu (or drops a moving row), right and back return to the row.
+     */
+    private boolean railKey(int code, KeyEvent e) {
+        boolean ours = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_BACK
+                || code == KeyEvent.KEYCODE_DPAD_LEFT;
+        if (!ours || railRow == null) return false;
+        if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
+        Row r = railRow;
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN: {
+                int by = code == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1;
+                if (movingRow == r) {
+                    Rows.move(cfg, r.kind, by);
+                    syncRows();
+                    applied = cfg.version();
+                    rail.requestFocus();
+                } else {
+                    Row next = neighbour(r.kind, by);
+                    if (next == null) break;
+                    railRow = next;
+                    styleTitle(r);
+                    styleTitle(next);
+                }
+                showRow(railRow);
+                updateRail();
+                break;
+            }
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+                if (movingRow != null) stopRowMove();
+                else rowMenu(r);
+                break;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                break;
+            default: {
+                if (movingRow != null) stopRowMove();
+                View back = rememberedTile(r.kind);
+                if (back == null) back = r.tiles().getChildAt(0);
+                if (back != null) back.requestFocus();
+            }
+        }
+        return true;
+    }
+
+    /** Scrolls the page so {@code r} shows as it would with one of its tiles in focus. */
+    private void showRow(Row r) {
+        View content = scroll.getChildAt(0);
+        int top = topIn(r.tiles(), content);
+        Rect area = new Rect(0, top, 1, top + r.tiles().getHeight());
+        scroll.smoothScrollTo(0, rowTarget(scroll, area));
+    }
+
+    /** The rail's dots: one per row on show, the current one the row in focus or picked. */
+    private void updateRail() {
+        if (rail == null) return;
+        List<Row> shown = new ArrayList<>();
+        for (Row r : rows) {
+            if (r.title.getVisibility() == View.VISIBLE && r.tiles().getChildCount() > 0) shown.add(r);
+        }
+        Row at = railRow != null ? railRow : rowFor(lastFocusedKind);
+        rail.show(locked() ? 0 : shown.size(), Math.max(0, shown.indexOf(at)));
     }
 
     /**
@@ -1013,6 +1056,7 @@ public final class Home extends Activity {
             styleTitle(r);
             render(r);
         }
+        updateRail();
         background();
         tick();
     }
@@ -1148,7 +1192,7 @@ public final class Home extends Activity {
             shown.add(add);
         }
         int[] size = cardSize();
-        int w = size[0], h = appRow ? size[1] : Math.round(size[1] * 0.56f);
+        int w = size[0], h = size[1];
         String labels = cfg.get(Config.LABELS);
         int accent = cfg.accent();
         int index = 0, restore = -1;
@@ -1160,6 +1204,7 @@ public final class Home extends Activity {
                     Tile tile = (Tile) v;
                     lastFocusedKind = tile.kind;
                     lastIds.put(tile.kind, tile.item.id);
+                    updateRail();
                     focusBackground(tile.item.add ? null : tile.item);
                     if (Catalog.isApps(tile.kind) && !tile.item.add && !tile.item.id.equals(heroApp)) {
                         heroApp = tile.item.id;
