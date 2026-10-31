@@ -456,6 +456,12 @@ public final class Home extends Activity {
                 }
             }
         }
+        // With the banner fixed, every row stops where the first one sits, not with its title
+        // against the top edge: the space above the first title is kept for each of them.
+        if ("fixed".equals(cfg.get(Config.HEADER)) && !rows.isEmpty()) {
+            int lead = rows.get(0)[0];
+            for (int[] b : rows) b[0] = Math.max(0, b[0] - lead);
+        }
         return rows;
     }
 
@@ -721,8 +727,7 @@ public final class Home extends Activity {
         ((ViewGroup) top.getParent()).removeView(top);
         if (fixed) fixedSlot.addView(top, new FrameLayout.LayoutParams(MATCH, WRAP));
         else column.addView(top, 0, new LinearLayout.LayoutParams(MATCH, WRAP));
-        // Room above the first row, inside the clipped area, for a focused tile's larger size.
-        column.setPadding(0, fixed ? dp(10) : 0, 0, column.getPaddingBottom());
+        column.setPadding(0, 0, 0, column.getPaddingBottom());
         scroll.scrollTo(0, 0);
         if (focused != null && focused.isAttachedToWindow()) focused.requestFocus();
     }
