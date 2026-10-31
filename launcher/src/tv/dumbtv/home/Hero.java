@@ -59,6 +59,7 @@ final class Hero extends android.view.View {
         CharSequence app, button, hold;
         int color;
         float buttonW;
+        boolean stale;
     }
 
     private List<Picks.Pick> picks = Collections.emptyList();
@@ -166,9 +167,10 @@ final class Hero extends android.view.View {
             from = -1;
             begin();
         }
-        if (now.pick != null && !list.isEmpty() && list.get(index) == now.pick) {
-            now.button = null; // the Open button's wording may have changed with the options
-        }
+        // The Open button's wording may have changed with the options: lay it out again on the
+        // next draw. (Clearing it instead let a slide that had just become the outgoing one be
+        // drawn with no text, which crashed when tiles were scrolled quickly.)
+        now.stale = true;
         setVisibility(list.isEmpty() ? GONE : VISIBLE);
         invalidate();
     }
@@ -304,7 +306,7 @@ final class Hero extends android.view.View {
         }
 
         float in = shift, out = 1f - shift;
-        boolean blending = in < 1f && before.pick != null && before.title != null;
+        boolean blending = in < 1f && before.pick != null && before.title != null && before.button != null;
         float slide = Ui.dp(getContext(), 28);
         if (blending) drawArt(canvas, before, out, w, 1f);
         // The incoming artwork settles from a touch larger, as it fades in.
@@ -368,8 +370,9 @@ final class Hero extends android.view.View {
 
     /** Lays out {@code s} for {@code p} and fades its artwork, each only when it changed. */
     private void prepare(Slide s, Picks.Pick p, int w, int h) {
-        if (s.pick != p || s.title == null || s.button == null) {
+        if (s.pick != p || s.title == null || s.button == null || s.stale) {
             s.pick = p;
+            s.stale = false;
             int room = Math.max(1, Math.round(w * 0.40f));
             s.app = p.app.toString().toUpperCase(Locale.ROOT);
             boolean stremio = Tmdb.viaStremio(getContext(), p);

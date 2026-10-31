@@ -96,6 +96,7 @@ public final class Home extends Activity {
     private String rowsBuilt;
     /** The app whose tile had the focus last; the banner shows its own suggestions if it posts any. */
     private String heroApp;
+    private Runnable followApp = () -> { };
     private Map<String, Long> recent = new HashMap<>();
     private Tile moving;
     /** The row being moved up or down from its title, or null. */
@@ -1238,8 +1239,15 @@ public final class Home extends Activity {
                     updateRail();
                     focusBackground(tile.item.add ? null : tile.item);
                     if (Catalog.isApps(tile.kind) && !tile.item.add && !tile.item.id.equals(heroApp)) {
-                        heroApp = tile.item.id;
-                        showPicks();
+                        // Once the focus rests a moment: scrolling quickly through tiles
+                        // otherwise rebuilt the banner for each one on the way.
+                        String app = tile.item.id;
+                        ui.removeCallbacks(followApp);
+                        followApp = () -> {
+                            heroApp = app;
+                            showPicks();
+                        };
+                        ui.postDelayed(followApp, 350);
                     }
                 }
             });

@@ -127,6 +127,11 @@ final class Config {
             new String[] {"off", "on"},
             new String[] {"Off", "On"});
 
+    /** The focus ring's colour: each app card's own main colour, or the accent everywhere. */
+    static final Choice RING = new Choice("ring", "Focus ring", "tile",
+            new String[] {"tile", "accent"},
+            new String[] {"Tile colour", "Accent"});
+
     /** How round the corners of the app and input cards are, in dp. */
     static final Choice CORNERS = new Choice("corners", "Tile corners", "10",
             new String[] {"0", "4", "6", "8", "10", "12", "14", "16", "20", "24", "32"},
@@ -134,7 +139,7 @@ final class Config {
 
     static final Choice TILE_STYLE = new Choice("tile_style", "App tile style", "original",
             new String[] {"original", "afterglow"}, new String[] {"Original", "Afterglow"});
-    static final Choice[] CHOICES = {ACCENT, TILES, HEADER, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, PICKS, PICKS_SPEED, PICKS_MAX, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE, CORNERS};
+    static final Choice[] CHOICES = {ACCENT, TILES, HEADER, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, PICKS, PICKS_SPEED, PICKS_MAX, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE, CORNERS, RING};
 
     /** Folder of wallpapers, next to home.conf, that Background › Image file rotates through. */
     static final String WALLPAPERS = "wallpapers";

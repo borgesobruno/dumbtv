@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -170,6 +171,25 @@ final class Tile extends View {
         }
         faceBanner = banner;
         faceIcon = icon;
+        if ("tile".equals(Config.get(getContext()).get(Config.RING))) ring.setColor(ringColor(face));
+    }
+
+    /**
+     * The card's main colour, made bright enough to read as a ring on a dark page: the hue and
+     * most of the saturation of what FocusColor finds in the art, at a high value. Grey or white
+     * art gives a near-white ring.
+     */
+    private static int ringColor(Bitmap face) {
+        Bitmap small = Bitmap.createScaledBitmap(face, 32, 18, true);
+        int[] px = new int[32 * 18];
+        small.getPixels(px, 0, 32, 0, 0, 32, 18);
+        small.recycle();
+        float[] hsv = new float[3];
+        Color.colorToHSV(FocusColor.representative(px), hsv);
+        if (hsv[1] < 0.15f) return 0xFFE8E8EA;
+        hsv[1] = Math.min(hsv[1], 0.85f);
+        hsv[2] = 0.92f;
+        return Color.HSVToColor(hsv);
     }
 
     private void drawLine(Canvas canvas, TextPaint paint, float x, float baseline) {
