@@ -880,7 +880,9 @@ public final class Home extends Activity {
                     styleTitle(r);
                     styleTitle(next);
                 }
-                showRow(railRow);
+                // After the next layout: a row just moved is not in its new place yet.
+                Row show = railRow;
+                scroll.post(() -> showRow(show));
                 updateRail();
                 break;
             }
