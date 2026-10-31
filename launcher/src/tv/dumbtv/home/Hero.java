@@ -52,7 +52,7 @@ final class Hero extends android.view.View {
     private final TextPaint pillPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private Shader fadeLeft, fadeBottom, shade;
     private StaticLayout titleLayout, textLayout;
-    private CharSequence appLine, pillLine;
+    private CharSequence appLine, pillLine, holdLine;
     private int laidOutFor = -1, accent = 0xFF4C8DFF;
     private final Runnable advance = new Runnable() {
         @Override
@@ -85,6 +85,15 @@ final class Hero extends android.view.View {
         setFocusable(true);
         setClickable(true);
         setOnClickListener(v -> open());
+        // Holding OK skips Stremio and opens the service itself (Prime Video, Disney+…).
+        setLongClickable(true);
+        setOnLongClickListener(v -> {
+            if (picks.isEmpty()) return false;
+            Picks.Pick p = picks.get(index);
+            if (!Tmdb.viaStremio(getContext(), p)) return false;
+            Tmdb.openApp(getContext(), p);
+            return true;
+        });
         setVisibility(GONE);
     }
 
@@ -215,6 +224,11 @@ final class Hero extends android.view.View {
         pillPaint.setColor(focused ? Ui.ink(accent) : Ui.TEXT);
         float base = pill.centerY() - (pillPaint.ascent() + pillPaint.descent()) / 2;
         canvas.drawText(pillLine, 0, pillLine.length(), left + Ui.dp(getContext(), 22), base, pillPaint);
+        if (focused && holdLine != null) {
+            textPaint.setAlpha(0x99);
+            canvas.drawText(holdLine, 0, holdLine.length(), pill.right + Ui.dp(getContext(), 16), base, textPaint);
+            textPaint.setAlpha(0xFF);
+        }
 
         if (picks.size() > 1) {
             float dr = Ui.dp(getContext(), 3), gap = Ui.dp(getContext(), 12);
@@ -255,7 +269,9 @@ final class Hero extends android.view.View {
     private void layoutText(Picks.Pick p, int w) {
         int room = Math.max(1, Math.round(w * 0.40f));
         appLine = p.app.toString().toUpperCase(Locale.ROOT);
-        pillLine = "Open in " + (Tmdb.viaStremio(getContext(), p) ? "Stremio" : p.app);
+        boolean stremio = Tmdb.viaStremio(getContext(), p);
+        pillLine = "Open in " + (stremio ? "Stremio" : p.app);
+        holdLine = stremio ? "Hold OK: " + p.app : null;
         titleLayout = lines(p.title, titlePaint, room, 2);
         textLayout = TextUtils.isEmpty(p.text) ? null : lines(p.text, textPaint, room, 3);
         laidOutFor = index;

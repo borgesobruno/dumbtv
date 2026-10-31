@@ -780,9 +780,11 @@ public final class Home extends Activity {
 
     /** The suggestions banner, unless Options › Suggestions banner hides it. */
     private void showPicks() {
-        hero.setPicks("off".equals(cfg.get(Config.PICKS))
+        List<Picks.Pick> shown = "off".equals(cfg.get(Config.PICKS))
                 ? Collections.<Picks.Pick>emptyList()
-                : heroApp == null ? Picks.current() : Picks.from(heroApp));
+                : heroApp == null ? Picks.current() : Picks.from(heroApp);
+        int max = Integer.parseInt(cfg.get(Config.PICKS_MAX));
+        hero.setPicks(shown.size() > max ? shown.subList(0, max) : shown);
         placeHead();
     }
 

@@ -111,7 +111,7 @@ final class Tmdb {
      */
     static void open(Context c, Picks.Pick p) {
         if (!viaStremio(c, p)) {
-            start(c, p.launch);
+            openApp(c, p);
             return;
         }
         String[] parts = p.key.split(":"); // tmdb:tv:1234
@@ -134,6 +134,11 @@ final class Tmdb {
                 if (!start(app, view)) start(app, p.launch);
             });
         });
+    }
+
+    /** The streaming service's own app, whatever the Stremio option says. */
+    static void openApp(Context c, Picks.Pick p) {
+        start(c, p.launch);
     }
 
     private static boolean start(Context c, Intent i) {
