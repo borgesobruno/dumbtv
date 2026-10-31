@@ -113,13 +113,13 @@ final class Hero extends android.view.View {
         setFocusable(true);
         setClickable(true);
         setOnClickListener(v -> open());
-        // Holding OK skips Stremio and opens the service itself (Prime Video, Disney+…).
+        // Holding OK opens the other of Stremio and the service's app (Prime Video, Disney+…).
         setLongClickable(true);
         setOnLongClickListener(v -> {
             if (picks.isEmpty()) return false;
             Picks.Pick p = picks.get(index);
-            if (!Tmdb.viaStremio(getContext(), p)) return false;
-            Tmdb.openApp(getContext(), p);
+            if (!Tmdb.holdOpensOther(getContext(), p)) return false;
+            Tmdb.openOther(getContext(), p);
             return true;
         });
         setVisibility(GONE);
@@ -374,7 +374,7 @@ final class Hero extends android.view.View {
             s.app = p.app.toString().toUpperCase(Locale.ROOT);
             boolean stremio = Tmdb.viaStremio(getContext(), p);
             s.button = "Open in " + (stremio ? "Stremio" : p.app);
-            s.hold = stremio ? "Hold" : null;
+            s.hold = Tmdb.holdOpensOther(getContext(), p) ? "Hold" : null;
             s.title = lines(p.title, titlePaint, room, 2);
             s.text = TextUtils.isEmpty(p.text) ? null : lines(p.text, textPaint, room, 3);
             s.color = labelColor(p.color);

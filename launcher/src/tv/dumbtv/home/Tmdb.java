@@ -58,27 +58,35 @@ final class Tmdb {
     private static final class Service {
         final String[] pkgs;
         final String shown;
+        /** The app's search link, %s for the encoded title; null when it has none we know. */
+        final String search;
         final String[] names;
         final int color;
 
-        Service(String[] pkgs, String shown, int color, String... names) {
+        Service(String[] pkgs, String shown, int color, String search, String... names) {
             this.pkgs = pkgs;
             this.shown = shown;
             this.color = color;
+            this.search = search;
             this.names = names;
         }
     }
 
     // Netflix is left out on purpose: it posts its own suggestions, made for the person watching.
+    // Search links: Prime Video's opens its own results screen (found in its code); the others
+    // are the web search addresses each app claims, which open the app.
     private static final Service[] SERVICES = {
         new Service(new String[] {"com.amazon.firebat", "com.amazon.avod"}, "Prime Video", 0xFF1A98FF,
-                "Amazon Prime Video", "Prime Video"),
-        new Service(new String[] {"com.disney.disneyplus"}, "Disney+", 0xFF5B8DFF, "Disney Plus", "Disney+"),
-        new Service(new String[] {"com.wbd.hbomax", "com.hbo.hbonow"}, "Max", 0xFF8C9BFF, "Max", "HBO Max"),
-        new Service(new String[] {"fr.tf1.mytf1"}, "TF1+", 0xFF5C86FF, "TF1+", "TF1"),
-        new Service(new String[] {"com.apple.atve.amazon.appletv"}, "Apple TV+", 0xFFE8E8E8,
+                "firebat://search-v2?phrase=%s", "Amazon Prime Video", "Prime Video"),
+        new Service(new String[] {"com.disney.disneyplus"}, "Disney+", 0xFF5B8DFF,
+                "https://www.disneyplus.com/search?q=%s", "Disney Plus", "Disney+"),
+        new Service(new String[] {"com.wbd.hbomax", "com.hbo.hbonow"}, "Max", 0xFF8C9BFF,
+                "https://play.max.com/search?q=%s", "Max", "HBO Max"),
+        new Service(new String[] {"fr.tf1.mytf1"}, "TF1+", 0xFF5C86FF,
+                "https://www.tf1.fr/recherche?q=%s", "TF1+", "TF1"),
+        new Service(new String[] {"com.apple.atve.amazon.appletv"}, "Apple TV+", 0xFFE8E8E8, null,
                 "Apple TV Plus", "Apple TV+"),
-        new Service(new String[] {"com.canal.android.canal"}, "CANAL+", 0xFFE8E8E8, "Canal+", "CANAL+"),
+        new Service(new String[] {"com.canal.android.canal"}, "CANAL+", 0xFFE8E8E8, null, "Canal+", "CANAL+"),
     };
 
     private static final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -102,7 +110,15 @@ final class Tmdb {
 
     /** Whether OK on {@code p} goes to Stremio: a TMDB suggestion, the option on, Stremio installed. */
     static boolean viaStremio(Context c, Picks.Pick p) {
-        if (!fromTmdb(p) || !"stremio".equals(Config.get(c).get(Config.OPEN_IN))) return false;
+        return fromTmdb(p) && "stremio".equals(Config.get(c).get(Config.OPEN_IN)) && hasStremio(c);
+    }
+
+    /** Whether holding OK on {@code p} has somewhere else to go than OK does. */
+    static boolean holdOpensOther(Context c, Picks.Pick p) {
+        return fromTmdb(p) && hasStremio(c);
+    }
+
+    private static boolean hasStremio(Context c) {
         try {
             c.getPackageManager().getPackageInfo(STREMIO, 0);
             return true;
@@ -111,16 +127,23 @@ final class Tmdb {
         }
     }
 
-    /**
-     * Opens a TMDB suggestion: Stremio's page for the title when that is chosen (found by its IMDb
-     * id, which TMDB is asked for now), Stremio's search for its name when TMDB has no IMDb id or
-     * cannot be reached, or else the streaming service's own app.
-     */
+    /** OK on a TMDB suggestion: Stremio or the service's app, as Options › Open TMDB suggestions in says. */
     static void open(Context c, Picks.Pick p) {
-        if (!viaStremio(c, p)) {
-            openApp(c, p);
-            return;
-        }
+        if (viaStremio(c, p)) openStremio(c, p);
+        else openApp(c, p);
+    }
+
+    /** Holding OK: the other of the two. */
+    static void openOther(Context c, Picks.Pick p) {
+        if (viaStremio(c, p)) openApp(c, p);
+        else openStremio(c, p);
+    }
+
+    /**
+     * Stremio's page for the title, found by its IMDb id (TMDB is asked for it now); Stremio's
+     * search for its name when there is no IMDb id or TMDB cannot be reached.
+     */
+    static void openStremio(Context c, Picks.Pick p) {
         String[] parts = p.key.split(":"); // tmdb:tv:1234
         String key = Config.get(c).get(KEY, "").trim();
         Context app = c.getApplicationContext();
@@ -138,14 +161,34 @@ final class Tmdb {
                         .appendQueryParameter("search", p.title.toString()).build();
                 Intent view = new Intent(Intent.ACTION_VIEW, page != null ? Uri.parse(page) : search)
                         .setPackage(STREMIO).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                if (!start(app, view)) start(app, p.launch);
+                if (!start(app, view)) openApp(app, p);
             });
         });
     }
 
-    /** The streaming service's own app, whatever the Stremio option says. */
+    /**
+     * The streaming service's own app, as close to the title as it lets us get. TMDB has no ids
+     * for these services' own pages, so that is their search for the title, by the link each
+     * app answers to (checked: it must resolve to that app), or else the app's start screen.
+     */
     static void openApp(Context c, Picks.Pick p) {
+        String search = searchLink(p.pkg);
+        if (search != null) {
+            Intent view = new Intent(Intent.ACTION_VIEW,
+                    Uri.parse(String.format(Locale.ROOT, search, Uri.encode(p.title.toString()))))
+                    .setPackage(p.pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (view.resolveActivity(c.getPackageManager()) != null && start(c, view)) return;
+        }
         start(c, p.launch);
+    }
+
+    private static String searchLink(String pkg) {
+        for (Service s : SERVICES) {
+            for (String candidate : s.pkgs) {
+                if (candidate.equals(pkg)) return s.search;
+            }
+        }
+        return null;
     }
 
     private static boolean start(Context c, Intent i) {
