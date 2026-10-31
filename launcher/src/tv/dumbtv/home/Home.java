@@ -337,7 +337,16 @@ public final class Home extends Activity {
 
     @Override
     public void onBackPressed() {
-        focusFirst();
+        // Back goes to the start of the row in focus first; pressed there, to the top row.
+        View f = getCurrentFocus();
+        Row row = f instanceof Tile ? rowFor(((Tile) f).kind) : null;
+        View start = row == null ? null : row.tiles().getChildAt(0);
+        if (start != null && start != f) {
+            row.scroll.smoothScrollTo(0, 0);
+            start.requestFocus();
+        } else {
+            focusFirst();
+        }
     }
 
     @Override
