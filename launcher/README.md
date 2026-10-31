@@ -126,7 +126,7 @@ Everything lives in one text file on the TV:
 ```
 
 ```ini
-# sand sage mist lilac blush peach white stone slate graphite moss ocean plum, or #RRGGBB
+# sand sage mist white stone slate graphite moss ocean plum charcoal onyx navy forest wine, or #RRGGBB
 accent=slate
 # small medium large
 tiles=medium
