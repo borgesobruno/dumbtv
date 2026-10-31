@@ -90,8 +90,8 @@ final class Config {
             new String[] {"Shown", "Hidden"});
     /** How long the banner shows each suggestion before the next, in seconds; off stays put. */
     static final Choice PICKS_SPEED = new Choice("picks.speed", "Banner speed", "5",
-            new String[] {"3", "5", "8", "off"},
-            new String[] {"Fast (3 s)", "Normal (5 s)", "Slow (8 s)", "Off"});
+            new String[] {"3", "4", "5", "6", "7", "8", "9", "10", "off"},
+            new String[] {"3 s", "4 s", "5 s", "6 s", "7 s", "8 s", "9 s", "10 s", "Off"});
     /** How many suggestions the banner takes turns with, for all apps or for the one in focus. */
     static final Choice PICKS_MAX = new Choice("picks.max", "Suggestions in the banner", "8",
             new String[] {"5", "8", "12"},
@@ -104,8 +104,9 @@ final class Config {
             new String[] {"auto", "tv", "home"},
             new String[] {"Automatic", "The TV's app", "dumbtv home"});
     static final Choice BACKGROUND = new Choice("background", "Background", "black",
-            new String[] {"black", "graphite", "midnight", "image", "adaptive", "adaptive-tint"},
-            new String[] {"Black", "Graphite", "Midnight", "Image file", "Adaptive solid", "Adaptive wallpaper tint"});
+            new String[] {"black", "graphite", "midnight", "image", "adaptive", "adaptive-tint", "ambient"},
+            new String[] {"Black", "Graphite", "Midnight", "Image file", "Adaptive solid", "Adaptive wallpaper tint",
+                    "Ambient (the banner, blurred)"});
     static final Choice DIM = new Choice("dim", "Image dim", "40",
             new String[] {"0", "20", "40", "60", "80"},
             new String[] {"0%", "20%", "40%", "60%", "80%"});
@@ -122,10 +123,10 @@ final class Config {
             new String[] {"off", "on"},
             new String[] {"Off", "On"});
 
-    /** How round the corners of the app and input cards are. */
-    static final Choice CORNERS = new Choice("corners", "Tile corners", "medium",
-            new String[] {"square", "small", "medium", "large", "round"},
-            new String[] {"Square", "Small", "Medium", "Large", "Round"});
+    /** How round the corners of the app and input cards are, in dp. */
+    static final Choice CORNERS = new Choice("corners", "Tile corners", "10",
+            new String[] {"0", "4", "6", "8", "10", "12", "14", "16", "20", "24", "32"},
+            new String[] {"Square", "4", "6", "8", "10", "12", "14", "16", "20", "24", "32"});
 
     static final Choice TILE_STYLE = new Choice("tile_style", "App tile style", "original",
             new String[] {"original", "afterglow"}, new String[] {"Original", "Afterglow"});
@@ -139,7 +140,7 @@ final class Config {
         0xFFE3D3B6, 0xFFB5C9AE, 0xFFB3C6DD, 0xFFC8BCE2, 0xFFE4BEC4, 0xFFEBC9AE,
         0xFFF2F2F3, 0xFFB3ADA6, 0xFF7D8DA3, 0xFF77777D, 0xFF75866A, 0xFF557891, 0xFF866682,
     };
-    private static final int[] BACKGROUNDS = {0xFF000000, 0xFF141518, 0xFF0B1220, 0xFF000000, 0xFF141518, 0xFF141518};
+    private static final int[] BACKGROUNDS = {0xFF000000, 0xFF141518, 0xFF0B1220, 0xFF000000, 0xFF141518, 0xFF141518, 0xFF000000};
 
     private static Config instance;
 
@@ -323,18 +324,7 @@ final class Config {
 
     /** Corner radius of a card, in dp, following Tile corners. */
     float corners() {
-        switch (get(CORNERS)) {
-            case "square":
-                return 2;
-            case "small":
-                return 6;
-            case "large":
-                return 16;
-            case "round":
-                return 26;
-            default:
-                return 10;
-        }
+        return Float.parseFloat(get(CORNERS));
     }
 
     int background() {

@@ -1,12 +1,15 @@
 package tv.dumbtv.home;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.media.tv.TvInputManager;
 import android.text.TextPaint;
@@ -24,7 +27,11 @@ final class Tile extends View {
     private final boolean labelAlways, labelOnFocus;
     private final float radius, stroke;
     private final RectF card = new RectF();
-    private final Path clip = new Path();
+    /** The card's art, drawn once; see {@link #paintFace}. */
+    private Bitmap face;
+    private Drawable faceBanner, faceIcon;
+    private final Paint facePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint dim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path arrow = new Path();
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -53,6 +60,7 @@ final class Tile extends View {
         stroke = Ui.dp(c, afterglow == null ? 2.5f : 1f);
 
         fill.setColor(app ? Ui.SURFACE : 0xFF17181B);
+        dim.setColor(0x99000000);
         ring.setStyle(Paint.Style.STROKE);
         ring.setStrokeWidth(stroke);
         ring.setColor(accent);
@@ -85,8 +93,6 @@ final class Tile extends View {
     @Override
     protected void onSizeChanged(int w, int h, int oldW, int oldH) {
         card.set(0, 0, cardW, cardH);
-        clip.reset();
-        clip.addRoundRect(card, radius, radius, Path.Direction.CW);
         if (afterglow != null) afterglow.resize(cardW, cardH);
         setPivotX(cardW / 2f);
         setPivotY(cardH / 2f);
@@ -108,25 +114,19 @@ final class Tile extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         Drawable banner = item.banner, icon = item.icon;
-        canvas.save();
-        canvas.clipPath(clip);
-        canvas.drawRect(card, fill);
-        if (afterglow != null) {
-            afterglow.draw(canvas, icon, cardW, cardH);
-        } else if (banner != null) {
-            banner.setBounds(0, 0, cardW, cardH);
-            banner.draw(canvas);
-        } else if (icon != null) {
-            int size = cardH * 46 / 100;
-            int left = (cardW - size) / 2, top = cardH * 12 / 100;
-            icon.setBounds(left, top, left + size, top + size);
-            icon.draw(canvas);
-            drawLine(canvas, inner, cardW / 2f, cardH - cardH * 13 / 100f);
-        } else if (!Catalog.isApps(kind) || item.add) {
-            drawLine(canvas, inner, cardW / 2f, cardH / 2f - (inner.ascent() + inner.descent()) / 2);
+        if (afterglow != null || banner != null || icon != null) {
+            // Art is drawn once into a card-sized bitmap and shown through an antialiased
+            // rounded rectangle. Clipping to a rounded path is not antialiased on the TV's GPU,
+            // which left the corners stepped.
+            if (face == null || faceBanner != banner || faceIcon != icon) paintFace(banner, icon);
+            canvas.drawRoundRect(card, radius, radius, facePaint);
+        } else {
+            canvas.drawRoundRect(card, radius, radius, fill);
+            if (!Catalog.isApps(kind) || item.add) {
+                drawLine(canvas, inner, cardW / 2f, cardH / 2f - (inner.ascent() + inner.descent()) / 2);
+            }
         }
-        if (moving) canvas.drawColor(0x99000000);
-        canvas.restore();
+        if (moving) canvas.drawRoundRect(card, radius, radius, dim);
 
         if (afterglow != null) afterglow.edge(canvas, cardW, cardH, radius);
 
@@ -144,6 +144,31 @@ final class Tile extends View {
         if (labelH > 0 && label) {
             drawLine(canvas, under, cardW / 2f, cardH + labelH - Ui.dp(getContext(), 6));
         }
+    }
+
+    /** Draws the card's art (banner, icon and name, or Afterglow) into {@link #face}. */
+    private void paintFace(Drawable banner, Drawable icon) {
+        if (face == null) {
+            face = Bitmap.createBitmap(cardW, cardH, Bitmap.Config.ARGB_8888);
+            facePaint.setShader(new BitmapShader(face, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+        }
+        face.eraseColor(0);
+        Canvas c = new Canvas(face);
+        c.drawRect(0, 0, cardW, cardH, fill);
+        if (afterglow != null) {
+            afterglow.draw(c, icon, cardW, cardH);
+        } else if (banner != null) {
+            banner.setBounds(0, 0, cardW, cardH);
+            banner.draw(c);
+        } else {
+            int size = cardH * 46 / 100;
+            int left = (cardW - size) / 2, top = cardH * 12 / 100;
+            icon.setBounds(left, top, left + size, top + size);
+            icon.draw(c);
+            drawLine(c, inner, cardW / 2f, cardH - cardH * 13 / 100f);
+        }
+        faceBanner = banner;
+        faceIcon = icon;
     }
 
     private void drawLine(Canvas canvas, TextPaint paint, float x, float baseline) {

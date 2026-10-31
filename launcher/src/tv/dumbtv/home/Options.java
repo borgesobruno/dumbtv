@@ -126,9 +126,10 @@ public final class Options extends Activity {
                 value.setText(focused ? "‹  " + text + "  ›" : text);
             }
             value.setTextColor(focused ? Ui.TEXT : Ui.MUTED);
+            String bg = cfg.get(Config.BACKGROUND);
             boolean off = (c == Config.DIM || c == Config.ROTATE)
-                    && !"image".equals(cfg.get(Config.BACKGROUND))
-                    && !"adaptive-tint".equals(cfg.get(Config.BACKGROUND))
+                    && !"image".equals(bg) && !"adaptive-tint".equals(bg)
+                    && !(c == Config.DIM && "ambient".equals(bg))
                     || c == Config.SWITCH && "off".equals(cfg.get(Config.INPUTS));
             row.setAlpha(off ? 0.4f : 1f);
         };

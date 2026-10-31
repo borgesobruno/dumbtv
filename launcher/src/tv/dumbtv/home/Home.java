@@ -10,8 +10,15 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Rect;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.TransitionDrawable;
 import android.media.tv.TvInputManager;
 import android.net.Uri;
 import android.os.Bundle;
@@ -569,6 +576,8 @@ public final class Home extends Activity {
         hero.setOnFocusChangeListener((view, has) -> {
             if (has) focusBackground(null);
         });
+        // Posted: the banner reports a new artwork from inside its own drawing.
+        hero.setOnArt(art -> ui.post(() -> ambient(art)));
         top.addView(hero, new FrameLayout.LayoutParams(MATCH, WRAP));
 
         // The clock with the date under it, right-aligned; placeHead() puts it in the corner.
@@ -779,6 +788,52 @@ public final class Home extends Activity {
         }
         background();
         tick();
+    }
+
+    /** wallKey while the wall shows the Ambient background. */
+    private static final String AMBIENT = "ambient";
+    /** The banner artwork the Ambient background was last made from. */
+    private Drawable ambientArt;
+
+    /**
+     * Background › Ambient: the banner's artwork, blurred, a little more saturated and dimmed,
+     * fills the screen and cross-fades as the banner moves on. The artwork is drawn into a 64 by
+     * 36 bitmap, blurred there, and stretched to the screen, which smooths it into soft colour.
+     */
+    private void ambient(Drawable art) {
+        if (art == null || art == ambientArt || !AMBIENT.equals(cfg.get(Config.BACKGROUND))) return;
+        ambientArt = art;
+        Bitmap small = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(small);
+        int iw = Math.max(1, art.getIntrinsicWidth()), ih = Math.max(1, art.getIntrinsicHeight());
+        float scale = Math.max(64f / iw, 36f / ih);
+        int dw = Math.round(iw * scale), dh = Math.round(ih * scale);
+        android.graphics.Rect was = art.copyBounds();
+        art.setBounds((64 - dw) / 2, (36 - dh) / 2, (64 + dw) / 2, (36 + dh) / 2);
+        ColorMatrix vivid = new ColorMatrix();
+        vivid.setSaturation(1.35f);
+        art.setColorFilter(new ColorMatrixColorFilter(vivid));
+        art.draw(c);
+        art.setColorFilter(null);
+        art.setBounds(was);
+        io.execute(() -> {
+            Ui.blur(small, 3, 3);
+            ui.post(() -> {
+                if (isDestroyed() || art != ambientArt) return;
+                BitmapDrawable next = new BitmapDrawable(getResources(), small);
+                next.setFilterBitmap(true);
+                Drawable current = wall.getDrawable();
+                if (current instanceof TransitionDrawable) {
+                    TransitionDrawable t = (TransitionDrawable) current;
+                    current = t.getDrawable(t.getNumberOfLayers() - 1);
+                }
+                TransitionDrawable fade = new TransitionDrawable(new Drawable[] {
+                        current != null ? current : new ColorDrawable(Color.BLACK), next});
+                fade.setCrossFadeEnabled(true);
+                wall.setImageDrawable(fade);
+                fade.startTransition(700);
+            });
+        });
     }
 
     /** The suggestions banner, unless Options › Suggestions banner hides it. */
@@ -1045,6 +1100,22 @@ public final class Home extends Activity {
 
     private void background() {
         String mode = cfg.get(Config.BACKGROUND);
+        if ("ambient".equals(mode)) {
+            stopColorAnimation();
+            targetColor = 0;
+            backgroundMode = mode;
+            tint.setBackgroundColor(Color.TRANSPARENT);
+            root.setBackgroundColor(Color.BLACK);
+            int dim = Integer.parseInt(cfg.get(Config.DIM));
+            shade.setBackgroundColor(Color.argb(dim * 255 / 100, 0, 0, 0));
+            if (!AMBIENT.equals(wallKey)) {
+                wallKey = AMBIENT;
+                ambientArt = null;
+                wall.setImageDrawable(null);
+            }
+            ambient(hero.art());
+            return;
+        }
         boolean image = "image".equals(mode) || "adaptive-tint".equals(mode);
         File file = image ? cfg.wallpaper() : null;
         tintWallpaper = "adaptive-tint".equals(mode) && file != null;

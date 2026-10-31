@@ -2,6 +2,7 @@ package tv.dumbtv.home;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -43,6 +44,39 @@ final class Ui {
         d.setColor(color);
         d.setCornerRadius(radius);
         return d;
+    }
+
+    /**
+     * Blurs a small bitmap in place: {@code passes} box blurs of {@code radius} pixels, across
+     * then down, which together come close to a gaussian. Meant for thumbnails, not full frames.
+     */
+    static void blur(Bitmap b, int radius, int passes) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[w * h], tmp = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        for (int p = 0; p < passes; p++) {
+            box(px, tmp, w, h, radius, true);
+            box(tmp, px, w, h, radius, false);
+        }
+        b.setPixels(px, 0, w, 0, 0, w, h);
+    }
+
+    private static void box(int[] in, int[] out, int w, int h, int r, boolean across) {
+        int lines = across ? h : w, len = across ? w : h;
+        for (int line = 0; line < lines; line++) {
+            for (int i = 0; i < len; i++) {
+                int a = 0, red = 0, g = 0, bl = 0, n = 0;
+                for (int k = Math.max(0, i - r); k <= Math.min(len - 1, i + r); k++) {
+                    int c = in[across ? line * w + k : k * w + line];
+                    a += c >>> 24;
+                    red += (c >> 16) & 255;
+                    g += (c >> 8) & 255;
+                    bl += c & 255;
+                    n++;
+                }
+                out[across ? line * w + i : i * w + line] = (a / n) << 24 | (red / n) << 16 | (g / n) << 8 | bl / n;
+            }
+        }
     }
 
     /** Accent fill when focused, a faint fill otherwise. */

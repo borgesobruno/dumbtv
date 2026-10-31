@@ -144,7 +144,7 @@ memory=off
 inputs=on
 # auto tv home
 switch=auto
-# black graphite midnight image adaptive adaptive-tint
+# black graphite midnight image adaptive adaptive-tint ambient (the banner, blurred)
 background=black
 # 0 20 40 60 80, image backgrounds only
 dim=40
@@ -163,12 +163,12 @@ picks=on
 tmdb.key=
 # app stremio: where OK on a TMDB suggestion goes (hold OK for the service's app)
 picks.open=app
-# 3 5 8 off: seconds per suggestion
+# 3 to 10, or off: seconds per suggestion
 picks.speed=5
 # 5 8 12: suggestions the banner takes turns with
 picks.max=8
-# square small medium large round: card corners
-corners=medium
+# 0 4 6 8 10 12 14 16 20 24 32: card corner radius in dp
+corners=10
 # Rows made from the remote (Options > New row), and the names of Apps and Inputs
 rows=mf3k2a
 row.mf3k2a.name=Stream
