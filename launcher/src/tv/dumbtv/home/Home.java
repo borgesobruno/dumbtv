@@ -92,6 +92,7 @@ public final class Home extends Activity {
     private Row railRow;
     private LinearLayout head;
     private PlusIcon plusIcon;
+    private FrameLayout meterBox;
     /** The owner's rows as last built, to rebuild them only when Options changed them. */
     private String rowsBuilt;
     /** The app whose tile had the focus last; the banner shows its own suggestions if it posts any. */
@@ -684,12 +685,16 @@ public final class Home extends Activity {
         date.setPadding(0, dp(4), 0, 0);
         date.setGravity(Gravity.END);
         head.addView(date);
+        top.addView(head, new FrameLayout.LayoutParams(WRAP, WRAP));
+
+        // The memory meter in the middle of the banner's bottom line, between its dots and the
+        // date: a band twice the dots' height off the bottom, the meter centred in it.
+        meterBox = new FrameLayout(this);
         meter = new Meter(this);
         meter.setVisibility(View.GONE);
-        LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(WRAP, WRAP);
-        under.topMargin = dp(10);
-        head.addView(meter, under);
-        top.addView(head, new FrameLayout.LayoutParams(WRAP, WRAP));
+        meterBox.addView(meter, new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER));
+        top.addView(meterBox, new FrameLayout.LayoutParams(WRAP, dp(Hero.DOTS_DP * 2),
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
 
         // The + button on its own in the top right corner. A drawn + rather than a text one,
         // so it sits exactly in the middle of its circle.
@@ -756,6 +761,12 @@ public final class Home extends Activity {
             lp.rightMargin += dp(PLUS + 20);
         }
         head.setLayoutParams(lp);
+        // Without a banner, the meter sits level with the clock at the top instead.
+        FrameLayout.LayoutParams mp = (FrameLayout.LayoutParams) meterBox.getLayoutParams();
+        boolean banner = hero.getVisibility() == View.VISIBLE;
+        mp.gravity = (banner ? Gravity.BOTTOM : Gravity.TOP) | Gravity.CENTER_HORIZONTAL;
+        mp.topMargin = banner ? 0 : dp(32);
+        meterBox.setLayoutParams(mp);
     }
 
     /**
