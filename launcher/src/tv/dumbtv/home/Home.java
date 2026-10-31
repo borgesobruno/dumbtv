@@ -94,6 +94,8 @@ public final class Home extends Activity {
     private String heroApp;
     private Map<String, Long> recent = new HashMap<>();
     private Tile moving;
+    /** The row being moved up or down from its title, or null. */
+    private Row movingRow;
     private String wallKey;
     private String backgroundMode;
     private ValueAnimator colorAnimation;
@@ -152,7 +154,18 @@ public final class Home extends Activity {
             title = Ui.text(Home.this, 12, Ui.FAINT, Ui.MEDIUM);
             title.setText(name.toUpperCase(Locale.ROOT));
             title.setLetterSpacing(0.14f);
-            title.setPadding(edge, dp(20), edge, dp(2));
+            // Left of a row's first tile, the title takes the focus: OK there moves or renames
+            // the row. It is focusable only while it has the focus, so up and down skip it.
+            title.setPadding(dp(10), dp(4), dp(10), dp(4));
+            title.setOnFocusChangeListener((v, has) -> {
+                if (!has) {
+                    title.setFocusable(false);
+                    if (movingRow == this) stopRowMove();
+                }
+                styleTitle(this);
+                if (has) focusBackground(null);
+            });
+            title.setOnClickListener(v -> rowMenu(this));
             strip = new LinearLayout(Home.this);
             strip.setClipChildren(false);
             strip.setClipToPadding(false);
@@ -176,8 +189,15 @@ public final class Home extends Activity {
             scroll.addView(strip, new FrameLayout.LayoutParams(WRAP, WRAP));
             grid = new Grid(Home.this);
             grid.setPadding(edge, dp(12), edge, dp(8));
+            attach(parent, at);
+        }
+
+        void attach(LinearLayout parent, int at) {
             int i = at < 0 ? parent.getChildCount() : at;
-            parent.addView(title, i, new LinearLayout.LayoutParams(MATCH, WRAP));
+            LinearLayout.LayoutParams head = new LinearLayout.LayoutParams(WRAP, WRAP);
+            head.leftMargin = dp(56 - 10);
+            head.topMargin = dp(16);
+            parent.addView(title, i, head);
             parent.addView(scroll, i + 1, new LinearLayout.LayoutParams(MATCH, WRAP));
             parent.addView(grid, i + 2, new LinearLayout.LayoutParams(MATCH, WRAP));
         }
@@ -328,6 +348,24 @@ public final class Home extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (movingRow != null) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                int code = e.getKeyCode();
+                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    Row r = movingRow;
+                    Rows.move(cfg, r.kind, code == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
+                    syncRows();
+                    applied = cfg.version();
+                    r.title.setFocusable(true);
+                    r.title.requestFocus();
+                    movingRow = r;
+                    styleTitle(r);
+                } else {
+                    stopRowMove();
+                }
+            }
+            return true;
+        }
         if (moving == null) return super.dispatchKeyEvent(e);
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
             switch (e.getKeyCode()) {
@@ -338,13 +376,19 @@ public final class Home extends Activity {
                     shift(1);
                     break;
                 case KeyEvent.KEYCODE_DPAD_UP:
-                case KeyEvent.KEYCODE_DPAD_DOWN:
-                    // In a grid, up and down move the tile a whole line; a strip has no lines.
-                    if (moving.getParent() instanceof Grid) {
-                        int cols = ((Grid) moving.getParent()).columns();
-                        shift(e.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP ? -cols : cols);
+                case KeyEvent.KEYCODE_DPAD_DOWN: {
+                    // In a grid, up and down move the tile a whole line; past the first or last
+                    // line, or in a strip, they carry an app into the next app row.
+                    boolean up = e.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP;
+                    ViewGroup parent = (ViewGroup) moving.getParent();
+                    if (parent instanceof Grid && (up ? aboveInGrid(parent, moving) : belowInGrid(parent, moving))) {
+                        int cols = ((Grid) parent).columns();
+                        shift(up ? -cols : cols);
+                    } else {
+                        carry(up ? -1 : 1);
                     }
                     break;
+                }
                 default:
                     stopMoving();
             }
@@ -504,6 +548,22 @@ public final class Home extends Activity {
         column = new LinearLayout(this) {
             @Override
             public View focusSearch(View focused, int direction) {
+                Row titled = rowOfTitle(focused);
+                if (titled != null) {
+                    // Right goes back into the row; up and down go to the next row's title.
+                    if (direction == View.FOCUS_RIGHT) {
+                        View back = rememberedTile(titled.kind);
+                        if (back == null) back = titled.tiles().getChildAt(0);
+                        return back != null ? back : focused;
+                    }
+                    if (direction == View.FOCUS_UP || direction == View.FOCUS_DOWN) {
+                        Row next = neighbour(titled.kind, direction == View.FOCUS_DOWN ? 1 : -1);
+                        if (next == null) return focused;
+                        next.title.setFocusable(true);
+                        return next.title;
+                    }
+                    return focused;
+                }
                 if (direction == View.FOCUS_DOWN && chips.contains(focused)
                         && hero.getVisibility() == View.VISIBLE) {
                     return hero;
@@ -533,7 +593,12 @@ public final class Home extends Activity {
                     // from it: no tile of another row takes the focus.
                     if (direction == View.FOCUS_LEFT) {
                         boolean edge = grid ? idx % cols == 0 : idx == 0;
-                        if (edge) return focused;
+                        if (edge) {
+                            Row row = rowFor(tile.kind);
+                            if (row == null || locked()) return focused;
+                            row.title.setFocusable(true);
+                            return row.title;
+                        }
                     }
                     if (direction == View.FOCUS_RIGHT) {
                         boolean edge = grid
@@ -654,25 +719,33 @@ public final class Home extends Activity {
      * Inputs are rebuilt only when the list, a name or the order changed.
      */
     private void syncRows() {
+        List<String> order = Rows.order(cfg);
         StringBuilder key = new StringBuilder();
-        for (String kind : Rows.kinds(cfg)) key.append(kind).append('=').append(Rows.name(cfg, kind)).append(';');
+        for (String kind : order) key.append(kind).append('=').append(Rows.title(cfg, kind)).append(';');
         if (key.toString().equals(rowsBuilt)) return;
         rowsBuilt = key.toString();
-        for (int i = rows.size() - 1; i >= 0; i--) {
-            Row r = rows.get(i);
-            if (Rows.custom(r.kind)) {
-                if (moving != null && moving.kind.equals(r.kind)) stopMoving();
-                r.detach();
-                rows.remove(i);
+        View focused = getCurrentFocus();
+        List<Row> next = new ArrayList<>();
+        for (String kind : order) {
+            Row r = rowFor(kind);
+            if (r == null) {
+                r = new Row(kind, Rows.title(cfg, kind), column, -1);
+                r.all = apps.all;
             }
+            next.add(r);
         }
-        int at = column.indexOfChild(inputs.title);
-        for (String kind : Rows.kinds(cfg)) {
-            Row r = new Row(kind, Rows.name(cfg, kind), column, at);
-            r.all = apps.all;
-            rows.add(rows.size() - 1, r);
-            at += 3;
+        // Rows that are gone, then every row in its new place: detached and added back in order.
+        for (Row r : rows) {
+            if (!next.contains(r) && moving != null && moving.kind.equals(r.kind)) stopMoving();
         }
+        for (Row r : rows) r.detach();
+        for (Row r : next) {
+            if (r.title.getParent() != null) r.detach();
+            r.attach(column, -1);
+        }
+        rows.clear();
+        rows.addAll(next);
+        if (focused != null && focused.isAttachedToWindow()) focused.requestFocus();
     }
 
     /** The visible row {@code by} steps from the row of {@code kind}; from the top when kind is null. */
@@ -689,6 +762,114 @@ public final class Home extends Activity {
             }
         }
         return null;
+    }
+
+    private Row rowOfTitle(View v) {
+        for (Row r : rows) {
+            if (r.title == v) return r;
+        }
+        return null;
+    }
+
+    /** A row's title: faint normally, an accent chip with the focus, arrows while it moves. */
+    private void styleTitle(Row r) {
+        boolean has = r.title.isFocused();
+        String name = Rows.title(cfg, r.kind).toUpperCase(Locale.ROOT);
+        r.title.setText(movingRow == r ? "▲  " + name + "  ▼" : name);
+        r.title.setTextColor(has ? Ui.ink(cfg.accent()) : Ui.FAINT);
+        r.title.setBackground(has ? Ui.round(cfg.accent(), dp(8)) : null);
+    }
+
+    private void rowMenu(Row r) {
+        if (locked()) return;
+        List<String> actions = new ArrayList<>();
+        actions.add("Move row");
+        actions.add("Rename row…");
+        if (Rows.custom(r.kind)) actions.add("Row options…");
+        new AlertDialog.Builder(this, Ui.DIALOG)
+                .setTitle(Rows.title(cfg, r.kind))
+                .setItems(actions.toArray(new String[0]), (d, which) -> {
+                    switch (actions.get(which)) {
+                        case "Move row":
+                            movingRow = r;
+                            styleTitle(r);
+                            Toast.makeText(this, "Up and down move the row. Any other key drops it.",
+                                    Toast.LENGTH_SHORT).show();
+                            break;
+                        case "Rename row…":
+                            Rows.askName(this, "Rename row", Rows.title(cfg, r.kind), name -> {
+                                Rows.retitle(cfg, r.kind, name);
+                                apply();
+                            });
+                            break;
+                        default:
+                            Rows.manage(this, cfg, r.kind, this::apply);
+                    }
+                })
+                .show();
+    }
+
+    private void stopRowMove() {
+        Row r = movingRow;
+        movingRow = null;
+        if (r != null) styleTitle(r);
+    }
+
+    /**
+     * Carries the app being moved into the next app row {@code by} (-1 up, 1 down), at the place
+     * nearest below or above it: out of a row the owner made, or hidden from Apps; then into the
+     * other row, or shown in Apps again. It stays picked up there, so it can go on moving.
+     */
+    private void carry(int by) {
+        Tile t = moving;
+        Row from = rowFor(t.kind);
+        Row to = from;
+        do {
+            to = neighbour(to.kind, by);
+        } while (to != null && !Catalog.isApps(to.kind));
+        if (from == null || to == null || !Catalog.isApps(t.kind) || t.item.add) return;
+        int at = 0;
+        float best = Float.MAX_VALUE, x = centerX(t);
+        ViewGroup target = to.tiles();
+        for (int i = 0; i < target.getChildCount(); i++) {
+            Tile c = (Tile) target.getChildAt(i);
+            if (c.item.add) continue;
+            float dx = Math.abs(centerX(c) - x);
+            if (dx < best) {
+                best = dx;
+                at = i;
+            }
+        }
+        stopMoving();
+        Item it = t.item;
+        if (Rows.custom(from.kind)) Rows.remove(cfg, from.kind, it.id);
+        else Catalog.setShown(cfg, Catalog.APPS, it, false);
+        if (Rows.custom(to.kind)) {
+            Rows.insert(cfg, to.kind, it.id, at);
+        } else {
+            Catalog.setShown(cfg, Catalog.APPS, it, true);
+            List<String> ids = new ArrayList<>();
+            for (Item shown : Catalog.visible(cfg, Catalog.APPS, apps.all)) {
+                if (!shown.id.equals(it.id)) ids.add(shown.id);
+            }
+            ids.add(Math.min(at, ids.size()), it.id);
+            Catalog.saveOrder(cfg, Catalog.APPS, ids);
+        }
+        applied = cfg.version();
+        render(from);
+        render(to);
+        View placed = findTile(to.kind, it.id);
+        if (placed instanceof Tile) {
+            moving = (Tile) placed;
+            moving.setMoving(true);
+            moving.requestFocus();
+        }
+    }
+
+    private static float centerX(View v) {
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        return at[0] + v.getWidth() / 2f;
     }
 
     private Row rowFor(String kind) {
@@ -783,7 +964,7 @@ public final class Home extends Activity {
         showPicks();
         syncRows();
         for (Row r : rows) {
-            r.title.setText(Rows.title(cfg, r.kind).toUpperCase(Locale.ROOT));
+            styleTitle(r);
             render(r);
         }
         background();

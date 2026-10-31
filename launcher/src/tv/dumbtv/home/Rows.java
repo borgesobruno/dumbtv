@@ -11,14 +11,14 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Rows the owner makes from the remote, shown under Apps: each has a name and its own apps in
- * its own order. In home.conf, {@code rows} lists their ids in display order, and each id has
- * {@code row.<id>.name} and {@code row.<id>.apps}. A row's kind (as tiles and Catalog know it)
- * is {@code row.<id>}.
+ * Rows the owner makes from the remote: each has a name and its own apps in its own order. In
+ * home.conf, {@code rows} lists their ids, and each id has {@code row.<id>.name} and
+ * {@code row.<id>.apps}. A row's kind (as tiles and Catalog know it) is {@code row.<id>}.
+ * {@code rows.order} places every row, Apps and Inputs included.
  */
 final class Rows {
     static final String PREFIX = "row.";
-    private static final String LIST = "rows";
+    private static final String LIST = "rows", ORDER = "rows.order";
 
     private Rows() {}
 
@@ -78,15 +78,46 @@ final class Rows {
         cfg.setList(LIST, ids);
     }
 
-    /** Moves the row {@code by} places up (negative) or down among the custom rows. */
+    /**
+     * Every row's kind top to bottom, Apps and Inputs included, as the owner arranged them in
+     * {@code rows.order}. Rows that order does not name yet keep their default place: Apps
+     * first, new rows just above Inputs, Inputs last.
+     */
+    static List<String> order(Config cfg) {
+        List<String> valid = new ArrayList<>();
+        valid.add(Catalog.APPS);
+        valid.addAll(kinds(cfg));
+        valid.add(Catalog.INPUTS);
+        List<String> out = new ArrayList<>();
+        for (String k : cfg.list(ORDER)) {
+            if (valid.contains(k) && !out.contains(k)) out.add(k);
+        }
+        if (!out.contains(Catalog.APPS)) out.add(0, Catalog.APPS);
+        for (String k : kinds(cfg)) {
+            if (out.contains(k)) continue;
+            int inputs = out.indexOf(Catalog.INPUTS);
+            out.add(inputs < 0 ? out.size() : inputs, k);
+        }
+        if (!out.contains(Catalog.INPUTS)) out.add(Catalog.INPUTS);
+        return out;
+    }
+
+    /** Moves any row {@code by} places up (negative) or down. */
     static void move(Config cfg, String kind, int by) {
-        List<String> ids = cfg.list(LIST);
-        String id = kind.substring(PREFIX.length());
-        int from = ids.indexOf(id), to = from + by;
-        if (from < 0 || to < 0 || to >= ids.size()) return;
-        ids.remove(from);
-        ids.add(to, id);
-        cfg.setList(LIST, ids);
+        List<String> all = order(cfg);
+        int from = all.indexOf(kind), to = from + by;
+        if (from < 0 || to < 0 || to >= all.size()) return;
+        all.remove(from);
+        all.add(to, kind);
+        cfg.setList(ORDER, all);
+    }
+
+    /** Puts {@code app} in {@code kind} at {@code at}, taking it out of where it was first. */
+    static void insert(Config cfg, String kind, String app, int at) {
+        List<String> ids = apps(cfg, kind);
+        ids.remove(app);
+        ids.add(Math.max(0, Math.min(at, ids.size())), app);
+        setApps(cfg, kind, ids);
     }
 
     static void add(Config cfg, String kind, String app) {

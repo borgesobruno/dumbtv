@@ -91,7 +91,7 @@ final class Hero extends android.view.View {
 
     Hero(Context c) {
         super(c);
-        height = Ui.dp(c, 330);
+        height = Ui.dp(c, 345);
         left = Ui.dp(c, 56);
         mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         appPaint.setTypeface(Ui.MEDIUM);
@@ -236,8 +236,13 @@ final class Hero extends android.view.View {
     protected void onSizeChanged(int w, int h, int oldW, int oldH) {
         // In the artwork's own coordinates: it starts at ART_LEFT of the width.
         float solid = w * (ART_SOLID - ART_LEFT);
-        fadeLeft = new LinearGradient(0, 0, solid, 0, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP);
-        fadeBottom = new LinearGradient(0, h * 0.5f, 0, h, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP);
+        // Eased rather than straight fades, so the picture melts away instead of ending in a band.
+        fadeLeft = new LinearGradient(0, 0, solid, 0,
+                new int[] {0x00000000, 0x14000000, 0x52000000, 0xA8000000, 0xE6000000, 0xFF000000},
+                new float[] {0f, 0.18f, 0.40f, 0.62f, 0.84f, 1f}, Shader.TileMode.CLAMP);
+        fadeBottom = new LinearGradient(0, h * 0.34f, 0, h,
+                new int[] {0xFF000000, 0xE6000000, 0xA8000000, 0x52000000, 0x14000000, 0x00000000},
+                new float[] {0f, 0.18f, 0.40f, 0.62f, 0.84f, 1f}, Shader.TileMode.CLAMP);
         // Darkens the artwork where the summary runs over it; faded out with the rest.
         shade = new LinearGradient(0, 0, solid + w * 0.08f, 0, 0x99000000, 0x00000000, Shader.TileMode.CLAMP);
         for (Slide s : new Slide[] {now, before}) {
