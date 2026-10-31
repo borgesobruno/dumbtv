@@ -551,7 +551,8 @@ public final class Home extends Activity {
         when.addView(meter, under);
         head.addView(when, new LinearLayout.LayoutParams(0, WRAP, 1f));
         head.addView(chip("Options", v -> startActivity(new Intent(this, Options.class))));
-        head.addView(chip("Settings", v -> openSettings()));
+        head.addView(chip("TV", v -> openSettings()));
+        head.addView(chip("All apps", v -> startActivity(new Intent(this, AllApps.class))));
         column.addView(head, new LinearLayout.LayoutParams(MATCH, WRAP));
 
         apps = new Row(Catalog.APPS, "Apps", column);
