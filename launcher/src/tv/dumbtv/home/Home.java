@@ -86,6 +86,7 @@ public final class Home extends Activity {
     private final List<Row> rows = new ArrayList<>();
     private LinearLayout column;
     private FrameLayout top, fixedSlot;
+    private ScrollView scroll;
     private LinearLayout head;
     private PlusIcon plusIcon;
     /** The owner's rows as last built, to rebuild them only when Options changed them. */
@@ -547,11 +548,14 @@ public final class Home extends Activity {
         // The page: a slot for the top when Options › Banner keeps it fixed, then the rows.
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setClipChildren(false);
+        // Clips the rows to their own area, so that with the banner fixed they scroll under it
+        // rather than over it.
+        page.setClipChildren(true);
         fixedSlot = new FrameLayout(this);
         fixedSlot.setClipChildren(false);
         page.addView(fixedSlot, new LinearLayout.LayoutParams(MATCH, WRAP));
         page.addView(scroll, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+        this.scroll = scroll;
         root.addView(page, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         column = new LinearLayout(this) {
@@ -717,6 +721,9 @@ public final class Home extends Activity {
         ((ViewGroup) top.getParent()).removeView(top);
         if (fixed) fixedSlot.addView(top, new FrameLayout.LayoutParams(MATCH, WRAP));
         else column.addView(top, 0, new LinearLayout.LayoutParams(MATCH, WRAP));
+        // Room above the first row, inside the clipped area, for a focused tile's larger size.
+        column.setPadding(0, fixed ? dp(10) : 0, 0, column.getPaddingBottom());
+        scroll.scrollTo(0, 0);
         if (focused != null && focused.isAttachedToWindow()) focused.requestFocus();
     }
 
