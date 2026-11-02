@@ -178,7 +178,12 @@ public final class Options extends Activity {
                         + "pm enable " + FILTER, Toast.LENGTH_LONG).show();
                 return;
             }
+            // Opening it starts the filter; its screen is a phone's, locked upright, so it is only
+            // shown for the moment that takes, then Options comes back with the new state.
             startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            Toast.makeText(this, "Starting the DNS filter…", Toast.LENGTH_SHORT).show();
+            row.postDelayed(() -> startActivity(new Intent(this, Options.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)), 2500);
         });
         refreshers.add(() -> {
             style(row);
