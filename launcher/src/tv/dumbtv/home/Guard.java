@@ -14,6 +14,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
@@ -62,9 +63,12 @@ public final class Guard extends AccessibilityService {
     private final BroadcastReceiver screenOn = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
-            if (!paused && onAmazonHome) launchWhenCovered();
+            awake.reset();
+            if (Intent.ACTION_SCREEN_ON.equals(i.getAction()) && !paused && onAmazonHome) launchWhenCovered();
         }
     };
+    /** Options › TV sleep: the "Still watching?" countdown before the TV sleeps. */
+    private final Awake awake = new Awake(this);
 
     /** Lets Amazon's home stay on screen until the user leaves it. */
     static void pause() {
@@ -127,11 +131,15 @@ public final class Guard extends AccessibilityService {
         lp.windowAnimations = 0;
         ((WindowManager) getSystemService(WINDOW_SERVICE)).addView(view, lp);
         cover = view;
-        registerReceiver(screenOn, new IntentFilter(Intent.ACTION_SCREEN_ON));
+        IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_ON);
+        screen.addAction(Intent.ACTION_SCREEN_OFF);
+        registerReceiver(screenOn, screen);
+        awake.start();
     }
 
     @Override
     public void onDestroy() {
+        awake.stop();
         handler.removeCallbacks(uncover);
         handler.removeCallbacks(launch);
         try {
@@ -141,6 +149,13 @@ public final class Guard extends AccessibilityService {
         if (cover != null) ((WindowManager) getSystemService(WINDOW_SERVICE)).removeView(cover);
         if (running == this) running = null;
         super.onDestroy();
+    }
+
+    /** Every button press restarts the TV sleep countdown; one that dismisses its alert is kept. */
+    @Override
+    protected boolean onKeyEvent(KeyEvent e) {
+        if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
+        return awake.input();
     }
 
     @Override

@@ -25,7 +25,9 @@ final class Sleep {
             screenOff = Integer.MAX_VALUE;
             sleep = -1;
         } else {
-            screenOff = Integer.parseInt(choice) * 60 * 1000;
+            // Awake shows the countdown and sleeps the TV at the chosen time; Fire OS's own
+            // timers run a few minutes longer, as a backstop should that service be stopped.
+            screenOff = (Integer.parseInt(choice) + 5) * 60 * 1000;
             sleep = screenOff;
         }
         ContentResolver cr = c.getContentResolver();

@@ -324,7 +324,7 @@ public final class AllApps extends Activity {
             default:
                 base = dp(180);
         }
-        int gap = dp(18);
+        int gap = dp(12);
         int avail = getResources().getDisplayMetrics().widthPixels - grid.getPaddingLeft() - grid.getPaddingRight();
         int cols = Math.max(1, (avail + gap) / (base + gap));
         int w = (avail - (cols - 1) * gap) / cols;
