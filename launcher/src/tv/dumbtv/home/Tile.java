@@ -129,9 +129,7 @@ final class Tile extends View {
             canvas.drawRoundRect(card, radius, radius, facePaint);
         } else {
             canvas.drawRoundRect(card, radius, radius, fill);
-            if (!Catalog.isApps(kind) || item.add) {
-                drawLine(canvas, inner, cardW / 2f, cardH / 2f - (inner.ascent() + inner.descent()) / 2);
-            }
+            if (!Catalog.isApps(kind) || item.add) drawName(canvas);
         }
         if (moving) canvas.drawRoundRect(card, radius, radius, dim);
 
@@ -244,6 +242,32 @@ final class Tile extends View {
         return Color.rgb(Math.round(Color.red(from) + (Color.red(to) - Color.red(from)) * t),
                 Math.round(Color.green(from) + (Color.green(to) - Color.green(from)) * t),
                 Math.round(Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t));
+    }
+
+    /**
+     * An input's name in the middle of its card, with a wide margin each side; a name too long
+     * for one line is split at the space nearest its middle into two centred lines.
+     */
+    private void drawName(Canvas canvas) {
+        float room = cardW - Ui.dp(getContext(), 32), x = cardW / 2f;
+        float mid = cardH / 2f - (inner.ascent() + inner.descent()) / 2;
+        String t = title.toString();
+        int cut = -1;
+        if (inner.measureText(t) > room) {
+            for (int i = 0; i < t.length(); i++) {
+                if (t.charAt(i) == ' ' && (cut < 0 || Math.abs(i - t.length() / 2) < Math.abs(cut - t.length() / 2))) cut = i;
+            }
+        }
+        if (cut < 0) {
+            CharSequence s = TextUtils.ellipsize(t, inner, room, TextUtils.TruncateAt.END);
+            canvas.drawText(s, 0, s.length(), x, mid, inner);
+            return;
+        }
+        float half = inner.getFontSpacing() / 2;
+        CharSequence a = TextUtils.ellipsize(t.substring(0, cut), inner, room, TextUtils.TruncateAt.END);
+        CharSequence b = TextUtils.ellipsize(t.substring(cut + 1), inner, room, TextUtils.TruncateAt.END);
+        canvas.drawText(a, 0, a.length(), x, mid - half, inner);
+        canvas.drawText(b, 0, b.length(), x, mid + half, inner);
     }
 
     private void drawLine(Canvas canvas, TextPaint paint, float x, float baseline) {
