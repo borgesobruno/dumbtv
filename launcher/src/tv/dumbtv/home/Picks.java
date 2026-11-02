@@ -37,7 +37,7 @@ import java.util.concurrent.Executors;
  * granted: {@code adb shell cmd notification allow_listener tv.dumbtv.home/tv.dumbtv.home.Picks}.
  */
 public final class Picks extends NotificationListenerService {
-    /** Enough for a carousel; Netflix alone posts about fifteen. */
+    /** From each app: enough for a carousel; Netflix alone posts about fifteen. */
     private static final int MAX = 12;
 
     static final class Pick {
@@ -81,18 +81,20 @@ public final class Picks extends NotificationListenerService {
     private static List<Pick> posted = Collections.emptyList();
     private static Runnable watcher;
 
-    /** Every suggestion: the ones apps posted and TMDB's, taking turns between apps. */
+    /**
+     * Every suggestion, the ones apps posted and TMDB's, taking turns app by app: each TMDB
+     * service counts as an app of its own, so Netflix's posted row does not outweigh them.
+     */
     static List<Pick> current() {
-        List<List<Pick>> lists = new ArrayList<>();
         Map<String, List<Pick>> byApp = new LinkedHashMap<>();
-        for (Pick p : posted) {
+        List<Pick> all = new ArrayList<>(posted);
+        all.addAll(Tmdb.picks());
+        for (Pick p : all) {
             List<Pick> l = byApp.get(p.pkg);
             if (l == null) byApp.put(p.pkg, l = new ArrayList<>());
             l.add(p);
         }
-        lists.addAll(byApp.values());
-        if (!Tmdb.picks().isEmpty()) lists.add(Tmdb.picks());
-        return interleave(lists);
+        return interleave(new ArrayList<>(byApp.values()));
     }
 
     /** The suggestions for {@code pkg}, or all of them when there are none for it. */
@@ -174,8 +176,12 @@ public final class Picks extends NotificationListenerService {
         if (isPick(sbn)) reload();
     }
 
+    /** Amazon Kids posts a row of children's shows on every TV, wanted or not. */
+    private static final String KIDS = "com.amazon.tahoe";
+
     private static boolean isPick(StatusBarNotification sbn) {
-        return Notification.CATEGORY_RECOMMENDATION.equals(sbn.getNotification().category);
+        return Notification.CATEGORY_RECOMMENDATION.equals(sbn.getNotification().category)
+                && !KIDS.equals(sbn.getPackageName());
     }
 
     private void reload() {
@@ -193,9 +199,18 @@ public final class Picks extends NotificationListenerService {
                 if (p != null) out.add(p);
             }
         }
-        // The app's own rank when it gives one; Netflix numbers its row from 1.
+        // The app's own rank when it gives one; Netflix numbers its row from 1. At most MAX
+        // from each app, so one app's long row does not crowd out another's.
         Collections.sort(out, (a, b) -> Integer.compare(a.rank, b.rank));
-        publish(out.size() > MAX ? new ArrayList<>(out.subList(0, MAX)) : out);
+        Map<String, Integer> count = new LinkedHashMap<>();
+        List<Pick> kept = new ArrayList<>();
+        for (Pick p : out) {
+            Integer n = count.get(p.pkg);
+            n = n == null ? 1 : n + 1;
+            count.put(p.pkg, n);
+            if (n <= MAX) kept.add(p);
+        }
+        publish(kept);
     }
 
     private Pick pick(StatusBarNotification sbn) {
