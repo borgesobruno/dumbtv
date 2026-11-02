@@ -172,7 +172,7 @@ picks.open=app
 sleep=never
 # 3 to 10, or off: seconds per suggestion
 picks.speed=5
-# 5 8 12: suggestions the banner takes turns with
+# 5 8 12 16: suggestions the banner takes turns with
 picks.max=8
 # scrolls fixed: the banner scrolls away with the rows, or stays while they move
 header=scrolls

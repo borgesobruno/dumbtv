@@ -52,7 +52,7 @@ final class Tmdb {
     private static final String API = "https://api.themoviedb.org/3";
     private static final String IMAGES = "https://image.tmdb.org/t/p/w780";
     private static final long FRESH_MS = 6L * 60 * 60 * 1000;
-    private static final int PER_SERVICE = 8;
+    private static final int PER_SERVICE = 16; // so one service alone can fill the banner at its largest
 
     /**
      * A service: its app (the first of {@code pkgs} that can be launched; Prime Video is

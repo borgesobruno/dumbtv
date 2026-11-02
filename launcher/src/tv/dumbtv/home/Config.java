@@ -105,8 +105,8 @@ final class Config {
             new String[] {"Never", "After 15 min", "After 30 min", "After 1 h", "After 2 h", "After 4 h"});
     /** How many suggestions the banner takes turns with, for all apps or for the one in focus. */
     static final Choice PICKS_MAX = new Choice("picks.max", "Suggestions in the banner", "8",
-            new String[] {"5", "8", "12"},
-            new String[] {"5", "8", "12"});
+            new String[] {"5", "8", "12", "16"},
+            new String[] {"5", "8", "12", "16"});
     /** Where OK on a TMDB suggestion goes: the streaming service's app, or Stremio's page for it. */
     static final Choice OPEN_IN = new Choice("picks.open", "Open TMDB suggestions in", "app",
             new String[] {"app", "stremio"},
