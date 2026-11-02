@@ -188,9 +188,14 @@ public final class Options extends Activity {
         refreshers.add(() -> {
             style(row);
             new Thread(() -> {
+                // Blocked means every answer is a dead end: 127.0.0.1 and 0.0.0.0 over IPv4, ::1
+                // and :: over IPv6, which personalDNSfilter gives and Android may list first.
                 boolean on;
                 try {
-                    on = InetAddress.getByName("softwareupdates.amazon.com").isLoopbackAddress();
+                    on = true;
+                    for (InetAddress a : InetAddress.getAllByName("softwareupdates.amazon.com")) {
+                        if (!a.isLoopbackAddress() && !a.isAnyLocalAddress()) on = false;
+                    }
                 } catch (IOException e) {
                     on = false;
                 }
