@@ -3,6 +3,8 @@ package tv.dumbtv.home;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.drawable.StateListDrawable;
 import android.media.tv.TvInputManager;
 import android.os.Bundle;
@@ -18,6 +20,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.IOException;
+import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -64,6 +68,7 @@ public final class Options extends Activity {
         fillRows(false);
         list.addView(gap());
         list.addView(action("Reset order, names and hidden tiles", this::reset));
+        list.addView(filterRow());
         list.addView(action("Open Amazon's home screen", () -> {
             Guard.amazon(this);
             finish();
@@ -152,6 +157,46 @@ public final class Options extends Activity {
         }
         return true;
     }
+
+    /**
+     * The DNS filter's state, and a way back to it: another VPN app (Surfshark, say) takes the
+     * VPN over and pauses the filter, and OK here opens personalDNSfilter to start it again.
+     * Whether it filters is tested the honest way: a blocked host must answer 127.0.0.1.
+     */
+    private View filterRow() {
+        LinearLayout row = row();
+        row.addView(label("DNS filter"), new LinearLayout.LayoutParams(0, WRAP, 1f));
+        TextView state = Ui.text(this, 16, Ui.MUTED, Ui.MEDIUM);
+        state.setText("…");
+        row.addView(state);
+        row.setOnClickListener(v -> {
+            PackageManager pm = getPackageManager();
+            Intent open = pm.getLeanbackLaunchIntentForPackage(FILTER);
+            if (open == null) open = pm.getLaunchIntentForPackage(FILTER);
+            if (open == null) {
+                Toast.makeText(this, "personalDNSfilter is turned off. Over adb, once: "
+                        + "pm enable " + FILTER, Toast.LENGTH_LONG).show();
+                return;
+            }
+            startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        });
+        refreshers.add(() -> {
+            style(row);
+            new Thread(() -> {
+                boolean on;
+                try {
+                    on = InetAddress.getByName("softwareupdates.amazon.com").isLoopbackAddress();
+                } catch (IOException e) {
+                    on = false;
+                }
+                boolean filtering = on;
+                runOnUiThread(() -> state.setText(filtering ? "On  ›" : "Paused, OK to start  ›"));
+            }).start();
+        });
+        return row;
+    }
+
+    private static final String FILTER = "dnsfilter.android";
 
     private View action(String text, Runnable run) {
         LinearLayout row = row();
