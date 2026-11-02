@@ -7,6 +7,11 @@
     <!-- Only for the optional TMDB suggestions (Tmdb.java), and only once a TMDB key is set
          in home.conf: popular titles on the streaming services that are installed. -->
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Only for Options > TV sleep (Sleep.java): the screen-off and sleep timers. Neither is
+         granted by installing; the owner grants them once over adb, see launcher/README.md. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <!-- Fire OS 6 only: the Keeper reads the foreground package through UsageStats.

@@ -13,6 +13,11 @@ A home screen for Fire TV that does one job: show your apps and your HDMI inputs
   Max…). Nothing connects until `tmdb.key=` is set in home.conf; then only TMDB is
   contacted, with your key, country and language. Netflix's suggestions come from
   the TV itself.
+- **TV sleep, if you want it.** Options › TV sleep sets how long the TV waits before
+  its screen goes off and it sleeps (Fire OS counts a paused video as idle). It needs
+  two grants, given once:
+  `adb shell appops set tv.dumbtv.home WRITE_SETTINGS allow` and
+  `adb shell pm grant tv.dumbtv.home android.permission.WRITE_SECURE_SETTINGS`.
 - **No other permission on Fire OS 7 and 8.** It declares three more (usage access,
   task order, boot completed), each limited to Android 8.1 and earlier, for the Fire
   OS 6 Keeper below. Check: `aapt2 dump permissions dumbtv-home.apk`.
@@ -163,6 +168,8 @@ picks=on
 tmdb.key=
 # app stremio: where OK on a TMDB suggestion goes (hold OK for the service's app)
 picks.open=app
+# never 15 30 60 120 240: minutes before the TV sleeps (Options > TV sleep, needs two grants)
+sleep=never
 # 3 to 10, or off: seconds per suggestion
 picks.speed=5
 # 5 8 12: suggestions the banner takes turns with

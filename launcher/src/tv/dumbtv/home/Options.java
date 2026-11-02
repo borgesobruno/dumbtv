@@ -143,6 +143,7 @@ public final class Options extends Activity {
         int i = Arrays.asList(c.values).indexOf(cfg.get(c));
         int n = c.values.length;
         cfg.set(c.key, c.values[((i + by) % n + n) % n]);
+        if (c == Config.SLEEP) Sleep.apply(this, cfg.get(c));
         refresh();
         if (c == Config.LOCK && "on".equals(cfg.get(c))) {
             Toast.makeText(this, "Options and Settings are hidden on the home screen now. "

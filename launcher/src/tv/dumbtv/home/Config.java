@@ -96,6 +96,13 @@ final class Config {
     static final Choice PICKS_SPEED = new Choice("picks.speed", "Banner speed", "5",
             new String[] {"3", "4", "5", "6", "7", "8", "9", "10", "off"},
             new String[] {"3 s", "4 s", "5 s", "6 s", "7 s", "8 s", "9 s", "10 s", "Off"});
+    /**
+     * How long the TV waits, untouched, before its screen goes off and it sleeps; Fire OS counts
+     * a paused video as untouched. Applied by {@link Sleep}, which needs two grants over adb.
+     */
+    static final Choice SLEEP = new Choice("sleep", "TV sleep", "never",
+            new String[] {"never", "15", "30", "60", "120", "240"},
+            new String[] {"Never", "After 15 min", "After 30 min", "After 1 h", "After 2 h", "After 4 h"});
     /** How many suggestions the banner takes turns with, for all apps or for the one in focus. */
     static final Choice PICKS_MAX = new Choice("picks.max", "Suggestions in the banner", "8",
             new String[] {"5", "8", "12"},
@@ -139,7 +146,7 @@ final class Config {
 
     static final Choice TILE_STYLE = new Choice("tile_style", "App tile style", "original",
             new String[] {"original", "afterglow"}, new String[] {"Original", "Afterglow"});
-    static final Choice[] CHOICES = {ACCENT, TILES, HEADER, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, PICKS, PICKS_SPEED, PICKS_MAX, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE, CORNERS, RING};
+    static final Choice[] CHOICES = {ACCENT, TILES, HEADER, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, SLEEP, PICKS, PICKS_SPEED, PICKS_MAX, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE, CORNERS, RING};
 
     /** Folder of wallpapers, next to home.conf, that Background › Image file rotates through. */
     static final String WALLPAPERS = "wallpapers";
