@@ -20,7 +20,7 @@ final class Grid extends ViewGroup {
         super(c);
         setClipChildren(false);
         setClipToPadding(false);
-        hGap = Ui.dp(c, 12);
+        hGap = Ui.dp(c, 15);
         vGap = Ui.dp(c, 18);
     }
 

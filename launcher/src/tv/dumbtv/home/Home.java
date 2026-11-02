@@ -191,7 +191,7 @@ public final class Home extends Activity {
             int i = at < 0 ? parent.getChildCount() : at;
             LinearLayout.LayoutParams head = new LinearLayout.LayoutParams(WRAP, WRAP);
             head.leftMargin = dp(56 - 16);
-            head.topMargin = dp(5);
+            head.topMargin = dp(13);
             parent.addView(title, i, head);
             parent.addView(scroll, i + 1, new LinearLayout.LayoutParams(MATCH, WRAP));
             parent.addView(grid, i + 2, new LinearLayout.LayoutParams(MATCH, WRAP));
@@ -258,7 +258,7 @@ public final class Home extends Activity {
             loadApps(null);
             return;
         }
-        int fit = getResources().getDisplayMetrics().widthPixels / (cardSize()[0] + dp(12)) + 1;
+        int fit = getResources().getDisplayMetrics().widthPixels / (cardSize()[0] + dp(15)) + 1;
         for (Item it : Catalog.visible(cfg, Catalog.APPS, apps.all, recentFor(Catalog.APPS))) {
             if (fit-- <= 0) break;
             Catalog.art(getPackageManager(), it, "afterglow".equals(cfg.get(Config.TILE_STYLE)));
@@ -1263,7 +1263,7 @@ public final class Home extends Activity {
                 target.addView(t, new ViewGroup.LayoutParams(WRAP, WRAP));
             } else {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(WRAP, WRAP);
-                lp.rightMargin = dp(12);
+                lp.rightMargin = dp(15);
                 target.addView(t, lp);
             }
             if (it.id.equals(keep)) restore = index;
