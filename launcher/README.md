@@ -14,6 +14,13 @@ A home screen for Fire TV that does one job: show your apps and your HDMI inputs
   contacted, with your key, country and language. Netflix's suggestions come from
   the TV itself; when Netflix posts none (signed out, or not installed), TMDB's
   popular Netflix titles stand in, and without the app OK opens them in Stremio.
+- **Updates from this repo's releases.** Options › Updates checks
+  `releases/latest/download/update.json` once a day (or now, from Options › Check for
+  updates), downloads the newer APK, checks its SHA-256 and hands it to Android's
+  installer, which asks on screen. It needs one grant, given once:
+  `adb shell appops set tv.dumbtv.home REQUEST_INSTALL_PACKAGES allow`. Publish with
+  `./launcher/build.sh && ./launcher/publish.sh` after bumping `version.env`;
+  `update.url=` in home.conf points elsewhere.
 - **TV sleep, if you want it.** Options › TV sleep sets how long the TV waits before
   its screen goes off and it sleeps (Fire OS counts a paused video as idle). It needs
   two grants, given once:

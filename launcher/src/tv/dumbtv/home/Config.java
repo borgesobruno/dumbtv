@@ -115,6 +115,10 @@ final class Config {
     static final Choice HOME_BUTTON = new Choice("home.button", "Home button opens", "dumbtv",
             new String[] {"dumbtv", "amazon"},
             new String[] {"dumbtv home", "Amazon's home screen"});
+    /** Options › Updates: check the GitHub releases once a day and offer to install, or never. */
+    static final Choice UPDATES = new Choice("updates", "Updates", "auto",
+            new String[] {"auto", "off"},
+            new String[] {"Check every day", "Off"});
     static final Choice SWITCH = new Choice("switch", "Open inputs with", "auto",
             new String[] {"auto", "tv", "home"},
             new String[] {"Automatic", "The TV's app", "dumbtv home"});
@@ -150,7 +154,7 @@ final class Config {
 
     static final Choice TILE_STYLE = new Choice("tile_style", "App tile style", "original",
             new String[] {"original", "afterglow"}, new String[] {"Original", "Afterglow"});
-    static final Choice[] CHOICES = {HOME_BUTTON, ACCENT, TILES, HEADER, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, SLEEP, PICKS, PICKS_SPEED, PICKS_MAX, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE, CORNERS, RING};
+    static final Choice[] CHOICES = {HOME_BUTTON, ACCENT, TILES, HEADER, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, SLEEP, PICKS, PICKS_SPEED, PICKS_MAX, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE, CORNERS, RING, UPDATES};
 
     /** Folder of wallpapers, next to home.conf, that Background › Image file rotates through. */
     static final String WALLPAPERS = "wallpapers";

@@ -7,6 +7,9 @@
     <!-- Only for the optional TMDB suggestions (Tmdb.java), and only once a TMDB key is set
          in home.conf: popular titles on the streaming services that are installed. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Options › Updates: hands a newer dumbtv home from this repo's GitHub releases to
+         Android's installer, which asks on screen first. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Only for Options > TV sleep (Sleep.java): the screen-off and sleep timers. Neither is
          granted by installing; the owner grants them once over adb, see launcher/README.md. -->
@@ -115,5 +118,9 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/guard" />
         </service>
+        <!-- The installer's answer to an update: its confirmation screen, or why it failed. -->
+        <receiver
+            android:name=".Update$Installed"
+            android:exported="false" />
     </application>
 </manifest>

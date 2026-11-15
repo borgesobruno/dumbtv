@@ -69,6 +69,7 @@ public final class Options extends Activity {
         list.addView(gap());
         list.addView(action("Reset order, names and hidden tiles", this::reset));
         list.addView(filterRow());
+        list.addView(updateRow());
         list.addView(action("Open Amazon's home screen", () -> {
             Guard.amazon(this);
             finish();
@@ -207,6 +208,30 @@ public final class Options extends Activity {
     }
 
     private static final String FILTER = "dnsfilter.android";
+
+    /** Options › Check for updates: this version, and OK to look for a newer one and install it. */
+    private View updateRow() {
+        LinearLayout row = row();
+        row.addView(label("Check for updates"), new LinearLayout.LayoutParams(0, WRAP, 1f));
+        TextView state = Ui.text(this, 16, Ui.MUTED, Ui.MEDIUM);
+        state.setText("Version " + Update.installedName(this) + "  ›");
+        row.addView(state);
+        row.setOnClickListener(v -> {
+            state.setText("Checking…");
+            Update.check(this, found -> {
+                if (found == null) {
+                    state.setText("Could not check, try later  ›");
+                } else if (!found.newer) {
+                    state.setText("Up to date (" + Update.installedName(this) + ")  ›");
+                } else {
+                    state.setText("Installing " + found.name + "…");
+                    Update.install(this, found);
+                }
+            });
+        });
+        refreshers.add(() -> style(row));
+        return row;
+    }
 
     private View action(String text, Runnable run) {
         LinearLayout row = row();

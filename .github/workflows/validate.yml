@@ -45,17 +45,17 @@ jobs:
           [ "$min" = 25 ] || { echo "expected minSdkVersion 25, found $min"; exit 1; }
       - name: only the expected permissions on Fire OS 7 and later
         run: |
-          # Fire OS 6's Keeper trio, each capped at sdk 27, and INTERNET for the optional TMDB
-          # suggestions (used only when home.conf has tmdb.key). Nothing else.
+          # Fire OS 6's Keeper trio, each capped at sdk 27, INTERNET for the optional TMDB
+          # suggestions and updates, REQUEST_INSTALL_PACKAGES for Options > Updates. Nothing else.
           dump=$("$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions launcher/build/dumbtv-home.apk)
           echo "$dump"
           # WRITE_SETTINGS and WRITE_SECURE_SETTINGS are for Options > TV sleep; neither is granted
           # by installing, only by the owner over adb.
           extra=$(echo "$dump" | grep uses-permission | grep -v "maxSdkVersion='27'" \
-            | grep -v -E "android.permission.(INTERNET|WRITE_SETTINGS|WRITE_SECURE_SETTINGS)'" || true)
+            | grep -v -E "android.permission.(INTERNET|WRITE_SETTINGS|WRITE_SECURE_SETTINGS|REQUEST_INSTALL_PACKAGES)'" || true)
           [ -z "$extra" ] || { echo "unexpected permission on sdk 28+: $extra"; exit 1; }
           n=$(echo "$dump" | grep -c uses-permission || true)
-          [ "$n" -le 6 ] || { echo "expected at most 6 permissions, found $n"; exit 1; }
+          [ "$n" -le 7 ] || { echo "expected at most 7 permissions, found $n"; exit 1; }
 
   scripts:
     runs-on: ubuntu-latest
