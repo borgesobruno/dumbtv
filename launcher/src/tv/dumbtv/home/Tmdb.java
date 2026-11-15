@@ -76,11 +76,16 @@ final class Tmdb {
         }
     }
 
-    // Netflix is left out on purpose: it posts its own suggestions, made for the person watching.
+    // Netflix posts its own suggestions, made for the person watching; TMDB's stand in when it
+    // posts none (signed out, or not installed), see Picks#current. Netflix is asked for even
+    // when its app is missing: OK then goes to Stremio.
     // Search links, each tried on the TV: Prime Video's goes through its public deep-link
     // activity to its results screen (its own firebat://search-v2 screen is not exported);
     // Disney+ searches; Max and TF1+ are the web search addresses those apps claim.
+    static final String NETFLIX = "com.netflix.ninja";
+
     private static final Service[] SERVICES = {
+        new Service(new String[] {NETFLIX}, "Netflix", 0xFFE50914, null, "Netflix"),
         new Service(new String[] {"com.amazon.firebat", "com.amazon.avod"}, "Prime Video", 0xFF1A98FF,
                 "https://app.primevideo.com/search?phrase=%s", "Amazon Prime Video", "Prime Video"),
         new Service(new String[] {"com.disney.disneyplus"}, "Disney+", 0xFF5B8DFF,
@@ -113,14 +118,17 @@ final class Tmdb {
         return p.key.startsWith("tmdb:");
     }
 
-    /** Whether OK on {@code p} goes to Stremio: a TMDB suggestion, the option on, Stremio installed. */
+    /**
+     * Whether OK on {@code p} goes to Stremio: a TMDB suggestion, Stremio installed, and the
+     * option on or the service's app missing.
+     */
     static boolean viaStremio(Context c, Picks.Pick p) {
-        return fromTmdb(p) && "stremio".equals(Config.get(c).get(Config.OPEN_IN)) && hasStremio(c);
+        return fromTmdb(p) && hasStremio(c) && ("stremio".equals(Config.get(c).get(Config.OPEN_IN)) || p.launch == null);
     }
 
     /** Whether holding OK on {@code p} has somewhere else to go than OK does. */
     static boolean holdOpensOther(Context c, Picks.Pick p) {
-        return fromTmdb(p) && hasStremio(c);
+        return fromTmdb(p) && hasStremio(c) && p.launch != null;
     }
 
     private static boolean hasStremio(Context c) {
@@ -177,6 +185,10 @@ final class Tmdb {
      * app answers to (checked: it must resolve to that app), or else the app's start screen.
      */
     static void openApp(Context c, Picks.Pick p) {
+        if (p.launch == null) {
+            Toast.makeText(c, p.app + " is not installed", Toast.LENGTH_SHORT).show();
+            return;
+        }
         String search = searchLink(p.pkg);
         if (search != null) {
             Intent view = new Intent(Intent.ACTION_VIEW,
@@ -291,7 +303,10 @@ final class Tmdb {
                     break;
                 }
             }
-            if (launch == null) continue; // not installed
+            if (launch == null) {
+                if (!NETFLIX.equals(s.pkgs[0])) continue; // not installed
+                pkg = NETFLIX;
+            }
             int id = providerId(offered, s.names);
             if (id < 0) continue;
             // Two pools: what is popular on the service (two pages each of series and films), and

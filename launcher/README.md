@@ -12,7 +12,8 @@ A home screen for Fire TV that does one job: show your apps and your HDMI inputs
   optional suggestions banner from TMDB (popular titles on Prime Video, Disney+,
   Max…). Nothing connects until `tmdb.key=` is set in home.conf; then only TMDB is
   contacted, with your key, country and language. Netflix's suggestions come from
-  the TV itself.
+  the TV itself; when Netflix posts none (signed out, or not installed), TMDB's
+  popular Netflix titles stand in, and without the app OK opens them in Stremio.
 - **TV sleep, if you want it.** Options › TV sleep sets how long the TV waits before
   its screen goes off and it sleeps (Fire OS counts a paused video as idle). It needs
   two grants, given once:
@@ -60,6 +61,7 @@ Undo: `./launcher/install.sh --undo` gives HOME back to Amazon's launcher.
 
 | Setting | Choices |
 |---|---|
+| Home button opens | dumbtv home, or Amazon's home screen (HOME is left alone) |
 | Accent | white, blue, cyan, green, amber, red, pink, violet |
 | Tiles | small, medium, large |
 | Layout | rows, or a grid that wraps to as many columns as fit |

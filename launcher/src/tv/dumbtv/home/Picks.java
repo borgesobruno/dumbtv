@@ -84,11 +84,16 @@ public final class Picks extends NotificationListenerService {
     /**
      * Every suggestion, the ones apps posted and TMDB's, taking turns app by app: each TMDB
      * service counts as an app of its own, so Netflix's posted row does not outweigh them.
+     * TMDB's Netflix titles only stand in while Netflix itself posts none.
      */
     static List<Pick> current() {
         Map<String, List<Pick>> byApp = new LinkedHashMap<>();
         List<Pick> all = new ArrayList<>(posted);
-        all.addAll(Tmdb.picks());
+        boolean netflixPosted = false;
+        for (Pick p : posted) netflixPosted |= Tmdb.NETFLIX.equals(p.pkg);
+        for (Pick p : Tmdb.picks()) {
+            if (!netflixPosted || !Tmdb.NETFLIX.equals(p.pkg)) all.add(p);
+        }
         for (Pick p : all) {
             List<Pick> l = byApp.get(p.pkg);
             if (l == null) byApp.put(p.pkg, l = new ArrayList<>());

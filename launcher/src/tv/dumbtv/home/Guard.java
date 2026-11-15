@@ -64,11 +64,18 @@ public final class Guard extends AccessibilityService {
         @Override
         public void onReceive(Context c, Intent i) {
             awake.reset();
-            if (Intent.ACTION_SCREEN_ON.equals(i.getAction()) && !paused && onAmazonHome) launchWhenCovered();
+            if (Intent.ACTION_SCREEN_ON.equals(i.getAction()) && !paused && onAmazonHome && takesHome()) {
+                launchWhenCovered();
+            }
         }
     };
     /** Options › TV sleep: the "Still watching?" countdown before the TV sleeps. */
     private final Awake awake = new Awake(this);
+
+    /** Options › Home button opens: false leaves HOME to Amazon's home screen. */
+    private boolean takesHome() {
+        return !"amazon".equals(Config.get(this).get(Config.HOME_BUTTON));
+    }
 
     /** Lets Amazon's home stay on screen until the user leaves it. */
     static void pause() {
@@ -171,7 +178,7 @@ public final class Guard extends AccessibilityService {
             return;
         }
         onAmazonHome = cls != null && AMAZON_HOME.contentEquals(cls);
-        if (paused || !onAmazonHome) return;
+        if (paused || !onAmazonHome || !takesHome()) return;
         long now = SystemClock.uptimeMillis();
         if (now - lastLaunch < REPEAT_MS) return;
         lastLaunch = now;

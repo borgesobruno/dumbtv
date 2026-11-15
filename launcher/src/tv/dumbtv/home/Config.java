@@ -111,6 +111,10 @@ final class Config {
     static final Choice OPEN_IN = new Choice("picks.open", "Open TMDB suggestions in", "app",
             new String[] {"app", "stremio"},
             new String[] {"The service's app", "Stremio"});
+    /** Where the remote's HOME button goes: here, or Amazon's own home screen as before. */
+    static final Choice HOME_BUTTON = new Choice("home.button", "Home button opens", "dumbtv",
+            new String[] {"dumbtv", "amazon"},
+            new String[] {"dumbtv home", "Amazon's home screen"});
     static final Choice SWITCH = new Choice("switch", "Open inputs with", "auto",
             new String[] {"auto", "tv", "home"},
             new String[] {"Automatic", "The TV's app", "dumbtv home"});
@@ -146,7 +150,7 @@ final class Config {
 
     static final Choice TILE_STYLE = new Choice("tile_style", "App tile style", "original",
             new String[] {"original", "afterglow"}, new String[] {"Original", "Afterglow"});
-    static final Choice[] CHOICES = {ACCENT, TILES, HEADER, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, SLEEP, PICKS, PICKS_SPEED, PICKS_MAX, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE, CORNERS, RING};
+    static final Choice[] CHOICES = {HOME_BUTTON, ACCENT, TILES, HEADER, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, SLEEP, PICKS, PICKS_SPEED, PICKS_MAX, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE, CORNERS, RING};
 
     /** Folder of wallpapers, next to home.conf, that Background › Image file rotates through. */
     static final String WALLPAPERS = "wallpapers";
