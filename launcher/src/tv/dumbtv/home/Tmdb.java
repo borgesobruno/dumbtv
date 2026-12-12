@@ -187,7 +187,7 @@ final class Tmdb {
      */
     static void openApp(Context c, Picks.Pick p) {
         if (p.launch == null) {
-            Toast.makeText(c, p.app + " is not installed", Toast.LENGTH_SHORT).show();
+            Toast.makeText(c, L.f("%s is not installed", p.app), Toast.LENGTH_SHORT).show();
             return;
         }
         String search = searchLink(p.pkg);
@@ -230,7 +230,7 @@ final class Tmdb {
             c.startActivity(i);
             return true;
         } catch (ActivityNotFoundException | SecurityException e) {
-            Toast.makeText(c, "Could not open that", Toast.LENGTH_SHORT).show();
+            Toast.makeText(c, L.t("Could not open that"), Toast.LENGTH_SHORT).show();
             return false;
         }
     }

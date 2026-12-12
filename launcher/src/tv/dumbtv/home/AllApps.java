@@ -67,7 +67,7 @@ public final class AllApps extends Activity {
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(dp(56), 0, dp(56), dp(8));
         TextView title = Ui.text(this, 30, Ui.TEXT, Ui.LIGHT);
-        title.setText("All apps");
+        title.setText(L.t("All apps"));
         head.addView(title, new LinearLayout.LayoutParams(0, WRAP, 1f));
         sort = chip(sortLabel(), v -> {
             int i = Arrays.asList(SORTS).indexOf(sortMode());
@@ -78,12 +78,12 @@ public final class AllApps extends Activity {
         // Options and the TV's settings live here rather than on the home screen. The child
         // lock hides them, as it did there.
         if (!"on".equals(cfg.get(Config.LOCK))) {
-            head.addView(chip("Options", v -> startActivity(new Intent(this, Options.class))));
+            head.addView(chip(L.t("Options"), v -> startActivity(new Intent(this, Options.class))));
             head.addView(chip("TV", v -> {
                 try {
                     startActivity(Home.settings(this));
                 } catch (ActivityNotFoundException | SecurityException e) {
-                    Toast.makeText(this, "Could not open that", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, L.t("Could not open that"), Toast.LENGTH_SHORT).show();
                 }
             }));
         }
@@ -123,11 +123,11 @@ public final class AllApps extends Activity {
     private String sortLabel() {
         switch (sortMode()) {
             case "used":
-                return "Sort: Most used";
+                return L.t("Sort: Most used");
             case "custom":
-                return "Sort: My order";
+                return L.t("Sort: My order");
             default:
-                return "Sort: A–Z";
+                return L.t("Sort: A–Z");
         }
     }
 
@@ -161,7 +161,7 @@ public final class AllApps extends Activity {
         String[] actions = {"Move", "Add to row…", "App info"};
         new AlertDialog.Builder(this, Ui.DIALOG)
                 .setTitle(Catalog.label(cfg, t.item))
-                .setItems(actions, (d, which) -> {
+                .setItems(L.all(actions), (d, which) -> {
                     switch (which) {
                         case 0:
                             if (!"custom".equals(sortMode())) {
@@ -175,7 +175,7 @@ public final class AllApps extends Activity {
                             break;
                         case 1:
                             Rows.addTo(this, cfg, t.item, () -> Toast.makeText(this,
-                                    "Added. It shows on the home screen.", Toast.LENGTH_SHORT).show());
+                                    L.t("Added. It shows on the home screen."), Toast.LENGTH_SHORT).show());
                             break;
                         default:
                             try {
@@ -183,7 +183,7 @@ public final class AllApps extends Activity {
                                         Uri.fromParts("package", t.item.id, null))
                                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                             } catch (ActivityNotFoundException | SecurityException e) {
-                                Toast.makeText(this, "Could not open that", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(this, L.t("Could not open that"), Toast.LENGTH_SHORT).show();
                             }
                     }
                 })
@@ -298,7 +298,7 @@ public final class AllApps extends Activity {
                     Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
             Recent.opened(this, it.id);
         } catch (ActivityNotFoundException | SecurityException e) {
-            Toast.makeText(this, "Could not open that", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, L.t("Could not open that"), Toast.LENGTH_SHORT).show();
         }
     }
 

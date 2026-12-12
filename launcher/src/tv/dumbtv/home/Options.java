@@ -49,28 +49,28 @@ public final class Options extends Activity {
         scroll.addView(list);
 
         TextView title = Ui.text(this, 30, Ui.TEXT, Ui.LIGHT);
-        title.setText("Options");
+        title.setText(L.t("Options"));
         title.setPadding(dp(16), 0, 0, dp(20));
         list.addView(title);
 
         for (Config.Choice c : Config.CHOICES) list.addView(choice(c));
-        list.addView(action("Next wallpaper", () -> {
+        list.addView(action(L.t("Next wallpaper"), () -> {
             cfg.nextWallpaper();
             refresh();
         }));
         list.addView(gap());
-        list.addView(action("Apps on home screen", () -> pick(Catalog.APPS)));
-        list.addView(action("Inputs on home screen", () -> pick(Catalog.INPUTS)));
+        list.addView(action(L.t("Apps on home screen"), () -> pick(Catalog.APPS)));
+        list.addView(action(L.t("Inputs on home screen"), () -> pick(Catalog.INPUTS)));
         list.addView(gap());
         rowsBox = new LinearLayout(this);
         rowsBox.setOrientation(LinearLayout.VERTICAL);
         list.addView(rowsBox);
         fillRows(false);
         list.addView(gap());
-        list.addView(action("Reset order, names and hidden tiles", this::reset));
+        list.addView(action(L.t("Reset order, names and hidden tiles"), this::reset));
         list.addView(filterRow());
         list.addView(updateRow());
-        list.addView(action("Open the TV's own home screen", () -> {
+        list.addView(action(L.t("Open the TV's own home screen"), () -> {
             Guard.stock(this);
             finish();
         }));
@@ -78,16 +78,15 @@ public final class Options extends Activity {
         TextView about = Ui.text(this, 13, Ui.FAINT, Ui.MEDIUM);
         about.setLineSpacing(0, 1.4f);
         about.setPadding(dp(16), dp(28), 0, 0);
-        about.setText("Settings file: " + cfg.dir + "/" + Config.FILE
-                + "\nOne wallpaper: name it exactly wallpaper.jpg (or .png) and put it in that folder"
-                + "\nSeveral wallpapers: put them in " + Config.WALLPAPERS + "/ with any names, and pick a rotation"
+        about.setText(L.f("Settings file: %1$s\nOne wallpaper: name it exactly wallpaper.jpg (or .png) and put it in that folder"
+                + "\nSeveral wallpapers: put them in %2$s/ with any names, and pick a rotation"
                 + "\nThen pick Background › Image file or Adaptive wallpaper tint. No permission is needed"
-                + "\nOn Fire OS 8 adb cannot reach that folder; use /sdcard/Android/media/"
-                + getPackageName() + "/ instead"
+                + "\nOn Fire OS 8 adb cannot reach that folder; use /sdcard/Android/media/%3$s/ instead"
                 + "\nAdaptive wallpaper tint shows graphite until you add a wallpaper"
-                + "\nInternet is used only for TMDB suggestions, and only with tmdb.key set in that file."
+                + "\nInternet is used only for TMDB suggestions and updates, and TMDB only with tmdb.key set in that file."
                 + " No tracking, no ads, no accounts."
-                + "\nThis product uses the TMDB API but is not endorsed or certified by TMDB.");
+                + "\nThis product uses the TMDB API but is not endorsed or certified by TMDB.",
+                cfg.dir + "/" + Config.FILE, Config.WALLPAPERS, getPackageName()));
         list.addView(about);
 
         setContentView(scroll);
@@ -107,7 +106,7 @@ public final class Options extends Activity {
 
     private View choice(Config.Choice c) {
         LinearLayout row = row();
-        TextView name = label(c.title);
+        TextView name = label(L.t(c.title));
         TextView value = Ui.text(this, 16, Ui.MUTED, Ui.MEDIUM);
         value.setGravity(Gravity.END);
         row.addView(name, new LinearLayout.LayoutParams(0, WRAP, 1f));
@@ -121,7 +120,7 @@ public final class Options extends Activity {
         });
         Runnable show = () -> {
             boolean focused = row.isFocused();
-            String text = c.name(cfg.get(c));
+            String text = c == Config.LANGUAGE ? c.name(cfg.get(c)) : L.t(c.name(cfg.get(c)));
             if (c == Config.ACCENT) {
                 SpannableString s = new SpannableString("●  " + text);
                 s.setSpan(new ForegroundColorSpan(cfg.accent()), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -150,10 +149,14 @@ public final class Options extends Activity {
         int n = c.values.length;
         cfg.set(c.key, c.values[((i + by) % n + n) % n]);
         if (c == Config.SLEEP) Sleep.apply(this, cfg.get(c));
+        if (c == Config.LANGUAGE) {
+            recreate(); // every label is set when the screen is built
+            return true;
+        }
         refresh();
         if (c == Config.LOCK && "on".equals(cfg.get(c))) {
-            Toast.makeText(this, "Options and Settings are hidden on the home screen now. "
-                    + "Hold \u2630 Menu for " + Home.UNLOCK_MS / 1000 + " seconds to come back here.",
+            Toast.makeText(this, L.f("Options and Settings are hidden on the home screen now. "
+                    + "Hold \u2630 Menu for %d seconds to come back here.", Home.UNLOCK_MS / 1000),
                     Toast.LENGTH_LONG).show();
         }
         return true;
@@ -166,7 +169,7 @@ public final class Options extends Activity {
      */
     private View filterRow() {
         LinearLayout row = row();
-        row.addView(label("DNS filter"), new LinearLayout.LayoutParams(0, WRAP, 1f));
+        row.addView(label(L.t("DNS filter")), new LinearLayout.LayoutParams(0, WRAP, 1f));
         TextView state = Ui.text(this, 16, Ui.MUTED, Ui.MEDIUM);
         state.setText("…");
         row.addView(state);
@@ -175,14 +178,14 @@ public final class Options extends Activity {
             Intent open = pm.getLeanbackLaunchIntentForPackage(FILTER);
             if (open == null) open = pm.getLaunchIntentForPackage(FILTER);
             if (open == null) {
-                Toast.makeText(this, "personalDNSfilter is turned off. Over adb, once: "
-                        + "pm enable " + FILTER, Toast.LENGTH_LONG).show();
+                Toast.makeText(this, L.f("personalDNSfilter is turned off. Over adb, once: pm enable %s", FILTER),
+                        Toast.LENGTH_LONG).show();
                 return;
             }
             // Opening it starts the filter; its screen is a phone's, locked upright, so it is only
             // shown for the moment that takes, then Options comes back with the new state.
             startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            Toast.makeText(this, "Starting the DNS filter…", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, L.t("Starting the DNS filter…"), Toast.LENGTH_SHORT).show();
             row.postDelayed(() -> startActivity(new Intent(this, Options.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)), 2500);
         });
@@ -201,7 +204,7 @@ public final class Options extends Activity {
                     on = false;
                 }
                 boolean filtering = on;
-                runOnUiThread(() -> state.setText(filtering ? "On  ›" : "Paused, OK to start  ›"));
+                runOnUiThread(() -> state.setText(L.t(filtering ? "On  ›" : "Paused, OK to start  ›")));
             }).start();
         });
         return row;
@@ -212,19 +215,19 @@ public final class Options extends Activity {
     /** Options › Check for updates: this version, and OK to look for a newer one and install it. */
     private View updateRow() {
         LinearLayout row = row();
-        row.addView(label("Check for updates"), new LinearLayout.LayoutParams(0, WRAP, 1f));
+        row.addView(label(L.t("Check for updates")), new LinearLayout.LayoutParams(0, WRAP, 1f));
         TextView state = Ui.text(this, 16, Ui.MUTED, Ui.MEDIUM);
-        state.setText("Version " + Update.installedName(this) + "  ›");
+        state.setText(L.f("Version %s  ›", Update.installedName(this)));
         row.addView(state);
         row.setOnClickListener(v -> {
-            state.setText("Checking…");
+            state.setText(L.t("Checking…"));
             Update.check(this, found -> {
                 if (found == null) {
-                    state.setText("Could not check, try later  ›");
+                    state.setText(L.t("Could not check, try later  ›"));
                 } else if (!found.newer) {
-                    state.setText("Up to date (" + Update.installedName(this) + ")  ›");
+                    state.setText(L.f("Up to date (%s)  ›", Update.installedName(this)));
                 } else {
-                    state.setText("Installing " + found.name + "…");
+                    state.setText(L.f("Installing %s…", found.name));
                     Update.install(this, found);
                 }
             });
@@ -287,30 +290,30 @@ public final class Options extends Activity {
             on[i] = Catalog.shown(cfg, kind, items.get(i));
         }
         new AlertDialog.Builder(this, Ui.DIALOG)
-                .setTitle(Catalog.APPS.equals(kind) ? "Apps on home screen" : "Inputs on home screen")
+                .setTitle(L.t(Catalog.APPS.equals(kind) ? "Apps on home screen" : "Inputs on home screen"))
                 .setMultiChoiceItems(names, on, (d, which, checked) ->
                         Catalog.setShown(cfg, kind, items.get(which), checked))
-                .setPositiveButton("Done", null)
+                .setPositiveButton(L.t("Done"), null)
                 .show();
     }
 
     /** "New row…", then one line per row the owner made; OK on a row opens what can be done to it. */
     private void fillRows(boolean refocus) {
         rowsBox.removeAllViews();
-        rowsBox.addView(action("New row…", () -> Rows.askName(this, "New row", "", name -> {
+        rowsBox.addView(action(L.t("New row…"), () -> Rows.askName(this, L.t("New row"), "", name -> {
             String kind = Rows.create(cfg, name);
             fillRows(true);
             Rows.pickApps(this, cfg, kind, Catalog.apps(this), () -> fillRows(true));
         })));
         if (!Rows.shown(cfg, Catalog.APPS)) {
-            rowsBox.addView(action("Show the Apps row", () -> {
+            rowsBox.addView(action(L.t("Show the Apps row"), () -> {
                 cfg.set(Rows.APPS_ROW, null);
                 fillRows(true);
             }));
         }
         for (String kind : Rows.kinds(cfg)) {
             int n = Rows.apps(cfg, kind).size();
-            rowsBox.addView(action("Row: " + Rows.name(cfg, kind) + "  ·  " + n + (n == 1 ? " app" : " apps"),
+            rowsBox.addView(action(L.f("Row: %s  ·  %s", Rows.name(cfg, kind), n == 1 ? L.t("1 app") : L.f("%d apps", n)),
                     () -> Rows.manage(this, cfg, kind, () -> fillRows(true))));
         }
         refresh();
@@ -320,10 +323,10 @@ public final class Options extends Activity {
 
     private void reset() {
         new AlertDialog.Builder(this, Ui.DIALOG)
-                .setTitle("Reset the home screen layout?")
-                .setMessage("Order, names and hidden tiles go back to default. Colors and sizes stay.")
-                .setPositiveButton("Reset", (d, w) -> cfg.removePrefix("name.", "apps.", "inputs."))
-                .setNegativeButton("Cancel", null)
+                .setTitle(L.t("Reset the home screen layout?"))
+                .setMessage(L.t("Order, names and hidden tiles go back to default. Colors and sizes stay."))
+                .setPositiveButton(L.t("Reset"), (d, w) -> cfg.removePrefix("name.", "apps.", "inputs."))
+                .setNegativeButton(L.t("Cancel"), null)
                 .show();
     }
 

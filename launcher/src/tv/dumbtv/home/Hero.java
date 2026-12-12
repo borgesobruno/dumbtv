@@ -240,7 +240,7 @@ final class Hero extends android.view.View {
         try {
             p.open.send();
         } catch (PendingIntent.CanceledException e) {
-            Toast.makeText(getContext(), "Could not open that", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), L.t("Could not open that"), Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -376,8 +376,8 @@ final class Hero extends android.view.View {
             int room = Math.max(1, Math.round(w * 0.40f));
             s.app = p.app.toString().toUpperCase(Locale.ROOT);
             boolean stremio = Tmdb.viaStremio(getContext(), p);
-            s.button = "Open in " + (stremio ? "Stremio" : p.app);
-            s.hold = Tmdb.holdOpensOther(getContext(), p) ? "Hold" : null;
+            s.button = L.f("Open in %s", stremio ? "Stremio" : p.app);
+            s.hold = Tmdb.holdOpensOther(getContext(), p) ? L.t("Hold") : null;
             s.title = lines(p.title, titlePaint, room, 2);
             s.text = TextUtils.isEmpty(p.text) ? null : lines(p.text, textPaint, room, 3);
             s.color = labelColor(p.color);

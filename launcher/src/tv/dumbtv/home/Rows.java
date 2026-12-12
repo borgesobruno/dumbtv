@@ -41,7 +41,7 @@ final class Rows {
     /** The heading of any row: the owner's name for it, or Apps and Inputs by default. */
     static String title(Config cfg, String kind) {
         if (custom(kind)) return name(cfg, kind);
-        return cfg.get(kind + ".title", Catalog.APPS.equals(kind) ? "Apps" : "Inputs");
+        return cfg.get(kind + ".title", L.t(Catalog.APPS.equals(kind) ? "Apps" : "Inputs"));
     }
 
     /** Renames any row, Apps and Inputs included. Options › Reset gives those two theirs back. */
@@ -175,14 +175,14 @@ final class Rows {
             on[i] = mine ? members.contains(all.get(i).id) : Catalog.shown(cfg, Catalog.APPS, all.get(i));
         }
         new AlertDialog.Builder(a, Ui.DIALOG)
-                .setTitle(mine ? "Apps in " + name(cfg, kind) : "Apps on home screen")
+                .setTitle(mine ? L.f("Apps in %s", name(cfg, kind)) : L.t("Apps on home screen"))
                 .setMultiChoiceItems(names, on, (d, which, checked) -> {
                     Item it = all.get(which);
                     if (!mine) Catalog.setShown(cfg, Catalog.APPS, it, checked);
                     else if (checked) add(cfg, kind, it.id);
                     else remove(cfg, kind, it.id);
                 })
-                .setPositiveButton("Done", null)
+                .setPositiveButton(L.t("Done"), null)
                 .setOnDismissListener(d -> done.run())
                 .show();
     }
@@ -195,15 +195,15 @@ final class Rows {
             boolean in = apps(cfg, kinds.get(i)).contains(it.id);
             names[i] = name(cfg, kinds.get(i)) + (in ? "  ✓" : "");
         }
-        names[kinds.size()] = "New row…";
+        names[kinds.size()] = L.t("New row…");
         new AlertDialog.Builder(a, Ui.DIALOG)
-                .setTitle("Add " + Catalog.label(cfg, it) + " to")
+                .setTitle(L.f("Add %s to", Catalog.label(cfg, it)))
                 .setItems(names, (d, which) -> {
                     if (which < kinds.size()) {
                         add(cfg, kinds.get(which), it.id);
                         done.run();
                     } else {
-                        askName(a, "New row", "", name -> {
+                        askName(a, L.t("New row"), "", name -> {
                             add(cfg, create(cfg, name), it.id);
                             done.run();
                         });
@@ -225,11 +225,11 @@ final class Rows {
         AlertDialog d = new AlertDialog.Builder(a, Ui.DIALOG)
                 .setTitle(title)
                 .setView(box)
-                .setPositiveButton("Save", (dialog, w) -> {
+                .setPositiveButton(L.t("Save"), (dialog, w) -> {
                     String name = field.getText().toString().trim();
                     if (!name.isEmpty()) done.accept(name);
                 })
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(L.t("Cancel"), null)
                 .create();
         d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         d.show();
@@ -249,13 +249,13 @@ final class Rows {
         actions.add("Delete row");
         new AlertDialog.Builder(a, Ui.DIALOG)
                 .setTitle(title(cfg, kind))
-                .setItems(actions.toArray(new String[0]), (d, which) -> {
+                .setItems(L.all(actions), (d, which) -> {
                     switch (actions.get(which)) {
                         case "Choose apps":
                             pickApps(a, cfg, kind, Catalog.apps(a), done);
                             break;
                         case "Rename":
-                            askName(a, "Rename row", title(cfg, kind), name -> {
+                            askName(a, L.t("Rename row"), title(cfg, kind), name -> {
                                 retitle(cfg, kind, name);
                                 done.run();
                             });
@@ -270,19 +270,19 @@ final class Rows {
                             break;
                         default:
                             if (!canDelete(cfg, kind)) {
-                                Toast.makeText(a, "This is the last row; it stays.", Toast.LENGTH_LONG).show();
+                                Toast.makeText(a, L.t("This is the last row; it stays."), Toast.LENGTH_LONG).show();
                                 break;
                             }
                             new AlertDialog.Builder(a, Ui.DIALOG)
-                                    .setTitle("Delete " + title(cfg, kind) + "?")
+                                    .setTitle(L.f("Delete %s?", title(cfg, kind)))
                                     .setMessage(custom(kind)
-                                            ? "The row goes; its apps stay installed and in All apps."
-                                            : "The row goes; Options brings it back.")
-                                    .setPositiveButton("Delete", (x, y) -> {
+                                            ? L.t("The row goes; its apps stay installed and in All apps.")
+                                            : L.t("The row goes; Options brings it back."))
+                                    .setPositiveButton(L.t("Delete"), (x, y) -> {
                                         delete(cfg, kind);
                                         done.run();
                                     })
-                                    .setNegativeButton("Cancel", null)
+                                    .setNegativeButton(L.t("Cancel"), null)
                                     .show();
                     }
                 })

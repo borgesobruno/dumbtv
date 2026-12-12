@@ -193,7 +193,7 @@ public final class Input extends Activity {
         if (text == null) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         ui.removeCallbacks(noSignal);
-        status.setText(text);
+        status.setText(L.t(text));
         status.setVisibility(text == null ? View.GONE : View.VISIBLE);
     }
 

@@ -61,7 +61,7 @@ final class Awake {
                 return;
             }
             long s = (left + 999) / 1000;
-            countdown.setText(String.format(Locale.ROOT, "The TV goes to sleep in %d:%02d", s / 60, s % 60));
+            countdown.setText(L.f("The TV goes to sleep in %d:%02d", s / 60, s % 60));
             bar.setProgress((int) (1000 * left / WARN_MS));
             handler.postDelayed(this, 250);
         }
@@ -153,7 +153,7 @@ final class Awake {
         bg.setCornerRadius(Ui.dp(c, 20));
         box.setBackground(bg);
         TextView title = Ui.text(c, 30, Ui.TEXT, Ui.LIGHT);
-        title.setText("Still watching?");
+        title.setText(L.t("Still watching?"));
         box.addView(title);
         countdown = Ui.text(c, 17, Ui.TEXT, Ui.MEDIUM);
         LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-2, -2);
@@ -165,7 +165,7 @@ final class Awake {
         wide.topMargin = Ui.dp(c, 18);
         box.addView(bar, wide);
         TextView hint = Ui.text(c, 14, Ui.MUTED, Ui.MEDIUM);
-        hint.setText("Press any button to keep watching");
+        hint.setText(L.t("Press any button to keep watching"));
         LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(-2, -2);
         under.topMargin = Ui.dp(c, 18);
         box.addView(hint, under);

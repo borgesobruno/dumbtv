@@ -56,6 +56,10 @@ final class Config {
         }
     }
 
+    /** The words on screen; automatic follows the TV's language. Names stay in their own language. */
+    static final Choice LANGUAGE = new Choice("language", "Language", "auto",
+            new String[] {"auto", "en", "fr", "pt"},
+            new String[] {"Automatic", "English", "Français", "Português (Portugal)"});
     /** Soft pastels, then neutral tones, then dark ones down to near black. */
     static final Choice ACCENT = new Choice("accent", "Accent color", "slate",
             new String[] {"sand", "sage", "mist", "white", "stone", "slate", "graphite",
@@ -154,7 +158,7 @@ final class Config {
 
     static final Choice TILE_STYLE = new Choice("tile_style", "App tile style", "original",
             new String[] {"original", "afterglow"}, new String[] {"Original", "Afterglow"});
-    static final Choice[] CHOICES = {HOME_BUTTON, ACCENT, TILES, HEADER, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, SLEEP, PICKS, PICKS_SPEED, PICKS_MAX, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE, CORNERS, RING, UPDATES};
+    static final Choice[] CHOICES = {LANGUAGE, HOME_BUTTON, ACCENT, TILES, HEADER, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, SLEEP, PICKS, PICKS_SPEED, PICKS_MAX, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE, CORNERS, RING, UPDATES};
 
     /** Folder of wallpapers, next to home.conf, that Background › Image file rotates through. */
     static final String WALLPAPERS = "wallpapers";
@@ -213,6 +217,7 @@ final class Config {
         if (file.isFile()) read();
         if (mergeShared()) save();
         version++;
+        L.use(get(LANGUAGE));
     }
 
     /** Both files count: a settings file pushed into the media folder has to be noticed too. */
@@ -305,6 +310,7 @@ final class Config {
         else values.put(key, value);
         version++;
         save();
+        if (LANGUAGE.key.equals(key)) L.use(get(LANGUAGE));
     }
 
     List<String> list(String key) {

@@ -222,6 +222,7 @@ public final class Home extends Activity {
         super.onCreate(state);
         Future<List<Item>> catalog = io.submit(() -> Catalog.apps(this));
         cfg = Config.get(this);
+        shownLang = L.lang();
         Future<Map<String, Long>> times = recentFor(Catalog.APPS) == null ? null
                 : io.submit(() -> Recent.times(this));
         tv = (TvInputManager) getSystemService(Context.TV_INPUT_SERVICE);
@@ -266,12 +267,19 @@ public final class Home extends Activity {
         }
     }
 
+    /** The language the screen was built in. */
+    private String shownLang;
+
     @Override
     protected void onResume() {
         super.onResume();
         resumed = true;
         Guard.arrived(this);
         cfg.refresh();
+        if (!L.lang().equals(shownLang)) {
+            recreate(); // Options › Language changed: row titles and labels are set when built
+            return;
+        }
         cfg.visited();
         if (cfg.version() != applied) apply();
         else background();
@@ -700,7 +708,7 @@ public final class Home extends Activity {
         plusIcon = new PlusIcon(dp(10), dp(2));
         plus.setForeground(plusIcon);
         plus.setPadding(0, 0, 0, 0);
-        plus.setContentDescription("All apps");
+        plus.setContentDescription(L.t("All apps"));
         FrameLayout.LayoutParams corner = new FrameLayout.LayoutParams(dp(PLUS), dp(PLUS),
                 Gravity.TOP | Gravity.END);
         corner.topMargin = dp(32);
@@ -826,17 +834,17 @@ public final class Home extends Activity {
         actions.add("Row options…");
         new AlertDialog.Builder(this, Ui.DIALOG)
                 .setTitle(Rows.title(cfg, r.kind))
-                .setItems(actions.toArray(new String[0]), (d, which) -> {
+                .setItems(L.all(actions), (d, which) -> {
                     switch (actions.get(which)) {
                         case "Move row":
                             movingRow = r;
                             rail.setMoving(true);
                             styleTitle(r);
-                            Toast.makeText(this, "Up and down move the row. Any other key drops it.",
+                            Toast.makeText(this, L.t("Up and down move the row. Any other key drops it."),
                                     Toast.LENGTH_SHORT).show();
                             break;
                         case "Rename row…":
-                            Rows.askName(this, "Rename row", Rows.title(cfg, r.kind), name -> {
+                            Rows.askName(this, L.t("Rename row"), Rows.title(cfg, r.kind), name -> {
                                 Rows.retitle(cfg, r.kind, name);
                                 apply();
                             });
@@ -1223,7 +1231,7 @@ public final class Home extends Activity {
         // Every app row ends with a card that adds apps to it, unless the child lock is on.
         boolean addCard = appRow && enabled && !locked();
         if (addCard) {
-            Item add = new Item(ADD, "+  Add apps", null);
+            Item add = new Item(ADD, L.t("+  Add apps"), null);
             add.add = true;
             shown = new ArrayList<>(shown);
             shown.add(add);
@@ -1417,7 +1425,7 @@ public final class Home extends Activity {
             clock.setText(DateFormat.format("h:mm", now));
             clock.append(half);
         }
-        Locale locale = Locale.getDefault();
+        Locale locale = L.locale();
         date.setText(DateFormat.format(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), now));
         if (meter.getVisibility() == View.VISIBLE) {
             meter.update((android.app.ActivityManager) getSystemService(Context.ACTIVITY_SERVICE));
@@ -1540,7 +1548,7 @@ public final class Home extends Activity {
             startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
             if (pkg != null) Recent.opened(this, pkg);
         } catch (ActivityNotFoundException | SecurityException e) {
-            Toast.makeText(this, "Could not open that", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, L.t("Could not open that"), Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -1560,13 +1568,13 @@ public final class Home extends Activity {
         if (app) actions.add("App info");
         new AlertDialog.Builder(this, Ui.DIALOG)
                 .setTitle(Catalog.label(cfg, t.item))
-                .setItems(actions.toArray(new String[0]), (d, which) -> {
+                .setItems(L.all(actions), (d, which) -> {
                     switch (actions.get(which)) {
                         case "Move":
                             if (t.getParent() == null) break;
                             if (app && recentFor(t.kind) != null) {
-                                Toast.makeText(this, "App order is Recently used. Pick Your order "
-                                        + "in Options to move tiles.", Toast.LENGTH_LONG).show();
+                                Toast.makeText(this, L.t("App order is Recently used. Pick Your order "
+                                        + "in Options to move tiles."), Toast.LENGTH_LONG).show();
                                 break;
                             }
                             moving = t;
@@ -1583,7 +1591,7 @@ public final class Home extends Activity {
                             render(rowFor(t.kind));
                             break;
                         case "Rename row…":
-                            Rows.askName(this, "Rename row", Rows.title(cfg, t.kind), name -> {
+                            Rows.askName(this, L.t("Rename row"), Rows.title(cfg, t.kind), name -> {
                                 Rows.retitle(cfg, t.kind, name);
                                 apply();
                             });
@@ -1594,7 +1602,7 @@ public final class Home extends Activity {
                         case "Hide":
                             Catalog.setShown(cfg, t.kind, t.item, false);
                             render(rowFor(t.kind));
-                            Toast.makeText(this, "Hidden. Bring it back from Options.", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(this, L.t("Hidden. Bring it back from Options."), Toast.LENGTH_SHORT).show();
                             break;
                         default:
                             launch(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -1614,18 +1622,18 @@ public final class Home extends Activity {
         box.addView(field);
         String key = "name." + t.item.id;
         AlertDialog d = new AlertDialog.Builder(this, Ui.DIALOG)
-                .setTitle("Rename")
+                .setTitle(L.t("Rename"))
                 .setView(box)
-                .setPositiveButton("Save", (dialog, w) -> {
+                .setPositiveButton(L.t("Save"), (dialog, w) -> {
                     String name = field.getText().toString().trim();
                     cfg.set(key, name.equals(t.item.label.toString()) ? null : name);
                     apply();
                 })
-                .setNeutralButton("Original", (dialog, w) -> {
+                .setNeutralButton(L.t("Original"), (dialog, w) -> {
                     cfg.set(key, null);
                     apply();
                 })
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(L.t("Cancel"), null)
                 .create();
         d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         d.show();

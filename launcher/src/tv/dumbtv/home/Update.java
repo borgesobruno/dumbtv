@@ -143,11 +143,11 @@ final class Update {
     static void install(Context c, Found f) {
         Context app = c.getApplicationContext();
         if (!mayInstall(app)) {
-            Toast.makeText(app, "dumbtv home may not install updates yet. Over adb, once:\n"
+            Toast.makeText(app, L.t("dumbtv home may not install updates yet. Over adb, once:") + "\n"
                     + "appops set tv.dumbtv.home REQUEST_INSTALL_PACKAGES allow", Toast.LENGTH_LONG).show();
             return;
         }
-        Toast.makeText(app, "Downloading dumbtv home " + f.name + "…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(app, L.f("Downloading dumbtv home %s…", f.name), Toast.LENGTH_SHORT).show();
         String base = base(app);
         io.execute(() -> {
             String failed = null;
@@ -155,7 +155,7 @@ final class Update {
             try {
                 byte[] bytes = fetch(base + "dumbtv-home.apk");
                 if (!f.sha256.equals(hex(MessageDigest.getInstance("SHA-256").digest(bytes)))) {
-                    failed = "The update did not download correctly";
+                    failed = L.t("The update did not download correctly");
                 } else {
                     try (OutputStream out = new FileOutputStream(apk)) {
                         out.write(bytes);
@@ -164,7 +164,7 @@ final class Update {
                 }
             } catch (IOException | NoSuchAlgorithmException | RuntimeException e) {
                 Log.w("dumbtv", "update install: " + e);
-                failed = "Could not install the update";
+                failed = L.t("Could not install the update");
             }
             String message = failed;
             if (message != null) main.post(() -> Toast.makeText(app, message, Toast.LENGTH_LONG).show());
@@ -213,7 +213,7 @@ final class Update {
                 if (confirm != null) c.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } else if (status != PackageInstaller.STATUS_SUCCESS) {
                 String why = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-                Toast.makeText(c, "Update not installed" + (why == null ? "" : ": " + why),
+                Toast.makeText(c, L.t("Update not installed") + (why == null ? "" : ": " + why),
                         Toast.LENGTH_LONG).show();
             }
         }

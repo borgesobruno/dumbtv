@@ -47,7 +47,7 @@ final class Meter extends View {
 
     /** "247 MB free of 903 MB". */
     static String label(long avail, long total) {
-        return mb(avail) + " MB free of " + mb(total) + " MB";
+        return L.f("%s MB free of %s MB", mb(avail), mb(total));
     }
 
     static long mb(long bytes) {
@@ -74,7 +74,7 @@ final class Meter extends View {
         if (am == null) return;
         am.getMemoryInfo(info);
         low = low(info.lowMemory, info.availMem, info.totalMem);
-        label = label(info.availMem, info.totalMem) + (low ? " · running low" : "");
+        label = label(info.availMem, info.totalMem) + (low ? L.t(" · running low") : "");
         float target = used(info.availMem, info.totalMem);
         if (animation != null) animation.cancel();
         if (shown < 0) {
@@ -88,7 +88,7 @@ final class Meter extends View {
             });
             animation.start();
         }
-        setContentDescription("Memory " + label);
+        setContentDescription(L.t("Memory") + " " + label);
         invalidate();
     }
 
@@ -107,7 +107,7 @@ final class Meter extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         float baseline = -value.ascent();
-        String title = "Memory  ";
+        String title = L.t("Memory") + "  ";
         float titleW = name.measureText(title);
         float x = alignEnd ? width - titleW - value.measureText(label) : 0;
         canvas.drawText(title, x, baseline, name);

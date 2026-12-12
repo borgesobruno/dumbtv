@@ -36,7 +36,7 @@ final class Sleep {
             Settings.Secure.putInt(cr, "sleep_timeout", sleep);
             return true;
         } catch (SecurityException e) {
-            Toast.makeText(c, "dumbtv home may not change the sleep timer yet. Over adb, once:\n"
+            Toast.makeText(c, L.t("dumbtv home may not change the sleep timer yet. Over adb, once:") + "\n"
                     + "appops set tv.dumbtv.home WRITE_SETTINGS allow\n"
                     + "pm grant tv.dumbtv.home android.permission.WRITE_SECURE_SETTINGS",
                     Toast.LENGTH_LONG).show();
