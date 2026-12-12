@@ -25,12 +25,19 @@ adb connect IP_DE_LA_BOX:5555
 curl -fLO https://github.com/borgesobruno/dumbtv/releases/latest/download/dumbtv-home.apk
 adb -s IP_DE_LA_BOX:5555 install -r dumbtv-home.apk
 adb -s IP_DE_LA_BOX:5555 shell appops set tv.dumbtv.home REQUEST_INSTALL_PACKAGES allow
-adb -s IP_DE_LA_BOX:5555 shell cmd package set-home-activity tv.dumbtv.home/.Home
+adb -s IP_DE_LA_BOX:5555 shell settings put global alarm_manager_constants min_futurity=0
+adb -s IP_DE_LA_BOX:5555 shell settings put secure enabled_accessibility_services tv.dumbtv.home/tv.dumbtv.home.Guard
+adb -s IP_DE_LA_BOX:5555 shell settings put secure accessibility_enabled 1
 ```
 
-La deuxième ligne autorise les mises à jour, la troisième fait de dumbtv l'accueil
-(bouton Home). Pour revenir à l'accueil Google TV :
-`adb shell cmd package set-home-activity com.google.android.tvlauncher/.MainActivity`.
+La troisième ligne autorise les mises à jour. Les trois suivantes donnent le bouton
+Home à dumbtv : l'accueil Google reste installé et activé, dumbtv le remplace dès
+qu'il s'ouvre (sans délai grâce à `min_futurity=0`).
+
+**Pour rendre le bouton Home à Google**, sans ordinateur : dans dumbtv, Options ›
+**Home button opens** › « The TV's own home screen ». Pour revenir, même réglage sur
+« dumbtv home ». Options › « Open the TV's own home screen » ouvre l'accueil Google une
+fois, sans changer le réglage.
 
 En option, les suggestions TMDB (une clé gratuite sur themoviedb.org) :
 

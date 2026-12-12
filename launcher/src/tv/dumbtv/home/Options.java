@@ -70,8 +70,8 @@ public final class Options extends Activity {
         list.addView(action("Reset order, names and hidden tiles", this::reset));
         list.addView(filterRow());
         list.addView(updateRow());
-        list.addView(action("Open Amazon's home screen", () -> {
-            Guard.amazon(this);
+        list.addView(action("Open the TV's own home screen", () -> {
+            Guard.stock(this);
             finish();
         }));
 

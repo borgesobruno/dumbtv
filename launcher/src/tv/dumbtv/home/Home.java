@@ -1535,7 +1535,7 @@ public final class Home extends Activity {
     }
 
     private void launch(Intent i, String pkg) {
-        if (Guard.AMAZON.equals(pkg)) Guard.pause();
+        if (Guard.isStock(pkg)) Guard.pause();
         try {
             startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
             if (pkg != null) Recent.opened(this, pkg);

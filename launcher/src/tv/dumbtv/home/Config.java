@@ -111,10 +111,10 @@ final class Config {
     static final Choice OPEN_IN = new Choice("picks.open", "Open TMDB suggestions in", "app",
             new String[] {"app", "stremio"},
             new String[] {"The service's app", "Stremio"});
-    /** Where the remote's HOME button goes: here, or Amazon's own home screen as before. */
+    /** Where the remote's HOME button goes: here, or the TV's own home screen (Amazon's or Android TV's). */
     static final Choice HOME_BUTTON = new Choice("home.button", "Home button opens", "dumbtv",
             new String[] {"dumbtv", "amazon"},
-            new String[] {"dumbtv home", "Amazon's home screen"});
+            new String[] {"dumbtv home", "The TV's own home screen"});
     /** Options › Updates: check the GitHub releases once a day and offer to install, or never. */
     static final Choice UPDATES = new Choice("updates", "Updates", "auto",
             new String[] {"auto", "off"},

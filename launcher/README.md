@@ -68,7 +68,7 @@ Undo: `./launcher/install.sh --undo` gives HOME back to Amazon's launcher.
 
 | Setting | Choices |
 |---|---|
-| Home button opens | dumbtv home, or Amazon's home screen (HOME is left alone) |
+| Home button opens | dumbtv home, or the TV's own home screen, Amazon's or Android TV's (HOME is left alone) |
 | Accent | white, blue, cyan, green, amber, red, pink, violet |
 | Tiles | small, medium, large |
 | Layout | rows, or a grid that wraps to as many columns as fit |

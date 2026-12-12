@@ -292,7 +292,7 @@ public final class AllApps extends Activity {
     }
 
     private void open(Item it) {
-        if (Guard.AMAZON.equals(it.id)) Guard.pause();
+        if (Guard.isStock(it.id)) Guard.pause();
         try {
             startActivity(new Intent(it.intent).addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));

@@ -21,7 +21,8 @@ import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 
 /**
- * Fire OS keeps HOME bound to Amazon's protected launcher and handles the HOME key before any
+ * Fire OS keeps HOME bound to Amazon's protected launcher (Android TV likewise prefers its own,
+ * which this service replaces the same way) and handles the HOME key before any
  * accessibility filter sees it, so this service waits for Amazon's home window and replaces it.
  *
  * A plain startActivity right after a HOME press is held back by Android's five-second
@@ -46,6 +47,12 @@ import android.view.accessibility.AccessibilityEvent;
 public final class Guard extends AccessibilityService {
     static final String AMAZON = "com.amazon.tv.launcher";
     private static final String AMAZON_HOME = "com.amazon.tv.launcher.ui.HomeActivity_vNext";
+    /**
+     * Android TV's home (Mi Box and other Android 9 boxes), replaced the same way, so it can stay
+     * enabled and Options › Home button opens can hand HOME back to it.
+     */
+    static final String GOOGLE = "com.google.android.tvlauncher";
+    private static final String GOOGLE_HOME = "com.google.android.tvlauncher.MainActivity";
     private static final long COVER_MAX_MS = 1500;
     private static final long REPEAT_MS = 1000;
     private static final long LAUNCH_FALLBACK_MS = 150;
@@ -72,9 +79,16 @@ public final class Guard extends AccessibilityService {
     /** Options › TV sleep: the "Still watching?" countdown before the TV sleeps. */
     private final Awake awake = new Awake(this);
 
-    /** Options › Home button opens: false leaves HOME to Amazon's home screen. */
+    /** Amazon's launcher or Android TV's: the home screens this service replaces. */
+    static boolean isStock(CharSequence pkg) {
+        return AMAZON.contentEquals(pkg) || GOOGLE.contentEquals(pkg);
+    }
+
+    /** Options › Home button opens: false leaves HOME to the TV's own home screen. */
     private boolean takesHome() {
-        return !"amazon".equals(Config.get(this).get(Config.HOME_BUTTON));
+        Config cfg = Config.get(this);
+        cfg.refresh(); // home.conf may have been edited over adb
+        return !"amazon".equals(cfg.get(Config.HOME_BUTTON));
     }
 
     /** Lets Amazon's home stay on screen until the user leaves it. */
@@ -112,15 +126,20 @@ public final class Guard extends AccessibilityService {
                 ActivityOptions.makeCustomAnimation(c, 0, 0).toBundle());
     }
 
-    static void amazon(Context c) {
+    /** Opens the TV's own home screen, Amazon's or Android TV's, and leaves it there. */
+    static void stock(Context c) {
         pause();
-        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                .setPackage(AMAZON).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            c.startActivity(i);
-        } catch (ActivityNotFoundException e) {
-            paused = false;
+        for (String pkg : new String[] {AMAZON, GOOGLE}) {
+            Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                    .setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                c.startActivity(i);
+                return;
+            } catch (ActivityNotFoundException e) {
+                // not this TV's
+            }
         }
+        paused = false;
     }
 
     @Override
@@ -170,14 +189,14 @@ public final class Guard extends AccessibilityService {
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         CharSequence pkg = e.getPackageName(), cls = e.getClassName();
         if (pkg == null) return;
-        if (!AMAZON.contentEquals(pkg)) {
+        if (!isStock(pkg)) {
             if ("com.android.systemui".contentEquals(pkg) || "android".contentEquals(pkg)) return;
             onAmazonHome = false;
             paused = false;
             if (!getPackageName().contentEquals(pkg)) arrived(this);
             return;
         }
-        onAmazonHome = cls != null && AMAZON_HOME.contentEquals(cls);
+        onAmazonHome = cls != null && (AMAZON_HOME.contentEquals(cls) || GOOGLE_HOME.contentEquals(cls));
         if (paused || !onAmazonHome || !takesHome()) return;
         long now = SystemClock.uptimeMillis();
         if (now - lastLaunch < REPEAT_MS) return;
