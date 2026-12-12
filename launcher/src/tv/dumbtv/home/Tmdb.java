@@ -56,7 +56,8 @@ final class Tmdb {
 
     /**
      * A service: its app (the first of {@code pkgs} that can be launched; Prime Video is
-     * com.amazon.firebat on current Fire OS, com.amazon.avod on older builds), the name shown,
+     * com.amazon.firebat on current Fire OS, com.amazon.avod on older builds,
+     * com.amazon.amazonvideo.livingroom on Android TV), the name shown,
      * a readable brand colour, and the names TMDB may give it.
      */
     private static final class Service {
@@ -86,7 +87,7 @@ final class Tmdb {
 
     private static final Service[] SERVICES = {
         new Service(new String[] {NETFLIX}, "Netflix", 0xFFE50914, null, "Netflix"),
-        new Service(new String[] {"com.amazon.firebat", "com.amazon.avod"}, "Prime Video", 0xFF1A98FF,
+        new Service(new String[] {"com.amazon.firebat", "com.amazon.avod", "com.amazon.amazonvideo.livingroom"}, "Prime Video", 0xFF1A98FF,
                 "https://app.primevideo.com/search?phrase=%s", "Amazon Prime Video", "Prime Video"),
         new Service(new String[] {"com.disney.disneyplus"}, "Disney+", 0xFF5B8DFF,
                 "https://www.disneyplus.com/search?q=%s", "Disney Plus", "Disney+"),
