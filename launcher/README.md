@@ -68,6 +68,7 @@ Undo: `./launcher/install.sh --undo` gives HOME back to Amazon's launcher.
 
 | Setting | Choices |
 |---|---|
+| Language | automatic (the TV's), English, Français, Português (Portugal) |
 | Home button opens | dumbtv home, or the TV's own home screen, Amazon's or Android TV's (HOME is left alone) |
 | Accent | white, blue, cyan, green, amber, red, pink, violet |
 | Tiles | small, medium, large |
