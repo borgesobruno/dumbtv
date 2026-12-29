@@ -12,8 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The preview: the title's picture, in front of its trailer ({@link #trailer}). The picture has its
- * three seconds, then fades away over the video that already runs behind it. Without a trailer the
+ * The preview: the title's picture, in front of its trailer ({@link #trailer}). The picture has a
+ * second, then fades away over the video that already runs behind it. Without a trailer the
  * pictures follow one another.
  */
 @SuppressLint("ViewConstructor")
@@ -27,7 +27,7 @@ final class Stage extends View {
 
     private static final long FADE_MS = 700, HOLD_MS = 3600, TRAILER_AFTER_MS = 200;
     /** The picture stays this long before the trailer; it goes, and comes back, over these. */
-    private static final long PICTURE_MS = 3000, UNCOVER_MS = 900, COVER_MS = 450;
+    private static final long PICTURE_MS = 1000, UNCOVER_MS = 900, COVER_MS = 450;
     /** Left alone, the pictures go round this many times, then rest: the TV has nothing to draw. */
     private static final int ROUNDS = 3;
     final Trailer trailer;

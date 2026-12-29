@@ -621,8 +621,19 @@ public final class Watch extends Activity implements Rows.Listener, Stage.Listen
         if (alone) cinema(false);
         else if (sheet != null) closeFilters();
         else if (menu.getVisibility() == View.VISIBLE) closeMenu();
-        else if (bar.hasFocus()) rows.requestFocus();
-        else super.onBackPressed();
+        else if (!upTheBar()) super.onBackPressed();
+    }
+
+    /** Back, step by step: from the posters to the tab they are in, then to All; false once there. */
+    private boolean upTheBar() {
+        boolean onTab = false;
+        for (Chip t : tabs) onTab |= t.hasFocus();
+        // Under a finger nothing takes the focus: then only the tab itself counts.
+        if (!onTab && tabs[tab].requestFocus()) return true;
+        if (tab == 0 && (!onTab || tabs[0].hasFocus())) return false;
+        tabs[0].requestFocus();
+        if (tab != 0) tab(0);
+        return true;
     }
 
     @Override
