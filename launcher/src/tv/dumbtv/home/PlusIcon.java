@@ -10,8 +10,9 @@ import android.graphics.drawable.Drawable;
 /**
  * A + drawn from two strokes about the exact centre of its bounds, used as the foreground of
  * the round All apps button. A text "+" sits on the font's baseline and looks off centre.
+ * {@link WatchIcon} draws another shape the same way.
  */
-final class PlusIcon extends Drawable {
+class PlusIcon extends Drawable {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float half;
     private int accent = 0xFF4C8DFF;
@@ -33,6 +34,10 @@ final class PlusIcon extends Drawable {
     @Override
     public void draw(Canvas canvas) {
         Rect b = getBounds();
+        shape(canvas, b, half, paint);
+    }
+
+    void shape(Canvas canvas, Rect b, float half, Paint paint) {
         float cx = b.exactCenterX(), cy = b.exactCenterY();
         canvas.drawLine(cx - half, cy, cx + half, cy, paint);
         canvas.drawLine(cx, cy - half, cx, cy + half, paint);

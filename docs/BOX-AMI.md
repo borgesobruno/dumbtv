@@ -45,6 +45,9 @@ En option, les suggestions TMDB (une clé gratuite sur themoviedb.org) :
 adb -s IP_DE_LA_BOX:5555 shell "echo 'tmdb.key=LA_CLE' >> /sdcard/Android/data/tv.dumbtv.home/files/home.conf"
 ```
 
+La même clé fait apparaître l'icône **Que regarder** (un clap, à côté du +) : un catalogue
+de films et séries avec filtres et bandes-annonces. Sans clé, l'icône reste cachée.
+
 ## 3. Tailscale, pour la dépanner à distance
 
 1. Installe **Tailscale** sur la box (Play Store) et sur ton Mac (tailscale.com).

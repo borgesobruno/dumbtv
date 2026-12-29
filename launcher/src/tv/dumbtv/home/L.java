@@ -68,6 +68,7 @@ final class L {
         add("Options", "Options", "Opções");
         add("All apps", "Toutes les apps", "Todas as apps");
         add("Apps", "Apps", "Apps");
+        add("What to watch", "Que regarder", "O que ver");
         add("Inputs", "Entrées", "Entradas");
         add("Could not open that", "Impossible d'ouvrir ceci", "Não foi possível abrir");
         add("Sort: Most used", "Tri : les plus utilisées", "Ordenar: mais usadas");
@@ -172,7 +173,7 @@ final class L {
                         + "\nThen pick Background › Image file or Adaptive wallpaper tint. No permission is needed"
                         + "\nOn Fire OS 8 adb cannot reach that folder; use /sdcard/Android/media/%3$s/ instead"
                         + "\nAdaptive wallpaper tint shows graphite until you add a wallpaper"
-                        + "\nInternet is used only for TMDB suggestions and updates, and TMDB only with tmdb.key set in that file."
+                        + "\nInternet is used only for updates and, with tmdb.key set in that file, for TMDB suggestions and What to watch (its trailers come from YouTube)."
                         + " No tracking, no ads, no accounts."
                         + "\nThis product uses the TMDB API but is not endorsed or certified by TMDB.",
                 "Fichier de réglages : %1$s\nUn fond d'écran : nommez-le exactement wallpaper.jpg (ou .png) et placez-le dans ce dossier"
@@ -180,7 +181,7 @@ final class L {
                         + "\nPuis choisissez Fond › Fichier image ou Teinte adaptative du fond. Aucune permission n'est nécessaire"
                         + "\nSur Fire OS 8, adb n'atteint pas ce dossier ; utilisez /sdcard/Android/media/%3$s/ à la place"
                         + "\nLa teinte adaptative reste graphite tant qu'aucun fond n'est ajouté"
-                        + "\nInternet ne sert qu'aux suggestions TMDB et aux mises à jour, et TMDB seulement avec tmdb.key dans ce fichier."
+                        + "\nInternet ne sert qu'aux mises à jour et, avec tmdb.key dans ce fichier, aux suggestions TMDB et à Que regarder (ses bandes-annonces viennent de YouTube)."
                         + " Aucun pistage, aucune pub, aucun compte."
                         + "\nCe produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.",
                 "Ficheiro de definições: %1$s\nUma imagem de fundo: chame-lhe exatamente wallpaper.jpg (ou .png) e coloque-a nessa pasta"
@@ -188,7 +189,7 @@ final class L {
                         + "\nDepois escolha Fundo › Ficheiro de imagem ou Tonalidade adaptativa do fundo. Não é preciso nenhuma permissão"
                         + "\nNo Fire OS 8 o adb não chega a essa pasta; use /sdcard/Android/media/%3$s/"
                         + "\nA tonalidade adaptativa fica grafite até adicionar uma imagem"
-                        + "\nA Internet só é usada para as sugestões TMDB e as atualizações, e o TMDB só com tmdb.key nesse ficheiro."
+                        + "\nA Internet só é usada para as atualizações e, com tmdb.key nesse ficheiro, para as sugestões TMDB e O que ver (os trailers vêm do YouTube)."
                         + " Sem rastreio, sem anúncios, sem contas."
                         + "\nEste produto usa a API do TMDB mas não é aprovado nem certificado pelo TMDB.");
 

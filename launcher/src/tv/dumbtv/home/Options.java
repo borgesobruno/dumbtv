@@ -83,7 +83,7 @@ public final class Options extends Activity {
                 + "\nThen pick Background › Image file or Adaptive wallpaper tint. No permission is needed"
                 + "\nOn Fire OS 8 adb cannot reach that folder; use /sdcard/Android/media/%3$s/ instead"
                 + "\nAdaptive wallpaper tint shows graphite until you add a wallpaper"
-                + "\nInternet is used only for TMDB suggestions and updates, and TMDB only with tmdb.key set in that file."
+                + "\nInternet is used only for updates and, with tmdb.key set in that file, for TMDB suggestions and What to watch (its trailers come from YouTube)."
                 + " No tracking, no ads, no accounts."
                 + "\nThis product uses the TMDB API but is not endorsed or certified by TMDB.",
                 cfg.dir + "/" + Config.FILE, Config.WALLPAPERS, getPackageName()));

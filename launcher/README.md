@@ -6,12 +6,13 @@ A home screen for Fire TV that does one job: show your apps and your HDMI inputs
   <img src="../docs/assets/screens/home.png" alt="dumbtv home: a clock, an Apps row and an Inputs row" width="720">
 </p>
 
-- **54 KB.** Plain Java and Android views. No AndroidX, Kotlin, Compose, Play
+- **Under 200 KB.** Plain Java and Android views. No AndroidX, Kotlin, Compose, Play
   Services or any other library.
-- **Network only for TMDB, and only if you ask.** It declares `INTERNET` for the
-  optional suggestions banner from TMDB (popular titles on Prime Video, Disney+,
-  Max…). Nothing connects until `tmdb.key=` is set in home.conf; then only TMDB is
-  contacted, with your key, country and language. Netflix's suggestions come from
+- **Suggestions only if you ask.** Besides its own updates (below), it goes online for
+  the optional suggestions banner from TMDB (popular titles on Prime Video, Disney+,
+  Max…) and for [What to watch](#what-to-watch). Neither connects until `tmdb.key=` is
+  set in home.conf; then TMDB is contacted with your key, country and language, and
+  YouTube when What to watch plays a trailer. Netflix's suggestions come from
   the TV itself; when Netflix posts none (signed out, or not installed), TMDB's
   popular Netflix titles stand in, and without the app OK opens them in Stremio.
 - **Updates from this repo's releases.** Options › Updates checks
@@ -29,9 +30,24 @@ A home screen for Fire TV that does one job: show your apps and your HDMI inputs
 - **No other permission on Fire OS 7 and 8.** It declares three more (usage access,
   task order, boot completed), each limited to Android 8.1 and earlier, for the Fire
   OS 6 Keeper below. Check: `aapt2 dump permissions dumbtv-home.apk`.
-- **No ads, no recommended rows, no account, no analytics, no update checks.**
+- **No ads, no account, no analytics.**
 - About 60–70 MB of memory with the home screen showing, about 37 MB while an app
   plays (measured on a Fire TV Edition television with 1.4 GB of RAM).
+
+## What to watch
+
+With a TMDB key set, a clapperboard appears beside the + at the top right. It opens a
+catalogue of films and series: rows of ideas that change from one visit to the next, and
+filters by genre, theme, years, length, rating, country and service. Stay on a title and
+its picture gives way, after three seconds, to its trailer; left alone, the trailer takes
+the whole screen. OK opens the title in the service's app or in Stremio, hold OK for more
+(your list, already seen, more like this).
+
+It runs in a process of its own, `:watch`, the only one that loads a web view (for
+YouTube's player). Leaving it by Back, HOME, another app or standby ends that process
+and the player with it, so the home screen stays as light as before. When the TV is short
+of memory it does without the second player that fetches the next trailer, then without
+trailers. `watch=off`, or Options › What to watch, hides the button.
 
 ## Install
 
@@ -176,6 +192,8 @@ name.com.droidlogic.tvinput/.services.Hdmi2InputService/HW6=PS5
 picks=on
 # A TMDB API key or read access token (themoviedb.org > Settings > API). Empty = offline.
 tmdb.key=
+# on off: the What to watch button (it needs tmdb.key)
+watch=on
 # app stremio: where OK on a TMDB suggestion goes (hold OK for the service's app)
 picks.open=app
 # never 15 30 60 120 240: minutes before the TV sleeps (Options > TV sleep, needs two grants)

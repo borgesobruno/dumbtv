@@ -4,8 +4,9 @@
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
-    <!-- Only for the optional TMDB suggestions (Tmdb.java), and only once a TMDB key is set
-         in home.conf: popular titles on the streaming services that are installed. -->
+    <!-- Only for the optional TMDB suggestions (Tmdb.java) and What to watch (watch/), whose
+         trailers come from YouTube, and only once a TMDB key is set in home.conf; and for
+         Options > Updates. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Options › Updates: hands a newer dumbtv home from this repo's GitHub releases to
          Android's installer, which asks on screen first. -->
@@ -80,6 +81,20 @@
             android:excludeFromRecents="true"
             android:screenOrientation="landscape"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode" />
+
+        <!-- What to watch: pictures and trailers, in a process of its own that ends when it is
+             left, so the home screen stays as light as it is. -->
+        <activity
+            android:name=".watch.Watch"
+            android:process=":watch"
+            android:launchMode="singleTop"
+            android:theme="@style/Watch"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:windowSoftInputMode="adjustNothing"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode" />
 
         <service
             android:name=".Keeper"

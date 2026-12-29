@@ -96,6 +96,10 @@ final class Config {
     static final Choice PICKS = new Choice("picks", "Suggestions banner", "on",
             new String[] {"on", "off"},
             new String[] {"Shown", "Hidden"});
+    /** The What to watch button beside the +; it only shows once a TMDB key is set. */
+    static final Choice WATCH = new Choice("watch", "What to watch", "on",
+            new String[] {"on", "off"},
+            new String[] {"Shown", "Hidden"});
     /** How long the banner shows each suggestion before the next, in seconds; off stays put. */
     static final Choice PICKS_SPEED = new Choice("picks.speed", "Banner speed", "5",
             new String[] {"3", "4", "5", "6", "7", "8", "9", "10", "off"},
@@ -158,7 +162,7 @@ final class Config {
 
     static final Choice TILE_STYLE = new Choice("tile_style", "App tile style", "original",
             new String[] {"original", "afterglow"}, new String[] {"Original", "Afterglow"});
-    static final Choice[] CHOICES = {LANGUAGE, HOME_BUTTON, ACCENT, TILES, HEADER, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, SLEEP, PICKS, PICKS_SPEED, PICKS_MAX, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE, CORNERS, RING, UPDATES};
+    static final Choice[] CHOICES = {LANGUAGE, HOME_BUTTON, ACCENT, TILES, HEADER, LAYOUT, ORDER, LABELS, CLOCK, MEMORY, INPUTS, SLEEP, WATCH, PICKS, PICKS_SPEED, PICKS_MAX, OPEN_IN, SWITCH, BACKGROUND, DIM, ROTATE, LOCK, TILE_STYLE, CORNERS, RING, UPDATES};
 
     /** Folder of wallpapers, next to home.conf, that Background › Image file rotates through. */
     static final String WALLPAPERS = "wallpapers";

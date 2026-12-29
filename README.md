@@ -67,8 +67,8 @@ no root:
   stops Amazon's telemetry and automatic updates from reaching their servers.
   Everything else, including your streaming apps, works as before.
 - **Replaces the home screen** with [dumbtv home](launcher/README.md): your apps,
-  your inputs and a clock. Open source, no internet access unless you turn on TMDB
-  suggestions.
+  your inputs and a clock. Open source. It goes online for its own updates and, once
+  you set a TMDB key, for suggestions and trailers.
 - **Leaves your apps alone.** Nothing you watch is removed unless you name it.
 - **Can all be undone** with one command.
 
@@ -145,9 +145,10 @@ A home screen that shows your apps and your HDMI inputs, and nothing else. Accen
 colours, tile sizes, rows or a grid, wallpapers, adaptive backgrounds, renaming and
 hiding, all from the remote. HOME lands on it in a fraction of a second.
 
-It is plain Java with no libraries. It goes online only for the optional TMDB
-suggestions, once you set a TMDB key; otherwise it sends nothing anywhere. It works
-on its own, without the rest of dumbtv:
+It is plain Java with no libraries. It goes online to check for its own updates and,
+once you set a TMDB key, for suggestions and [What to
+watch](launcher/README.md#what-to-watch), a catalogue with trailers from YouTube. It
+works on its own, without the rest of dumbtv:
 
 ```sh
 adb connect <tv-ip>:5555

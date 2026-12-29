@@ -7,4 +7,10 @@
         <item name="android:windowShowWallpaper">false</item>
         <item name="android:windowContentOverlay">@null</item>
     </style>
+    <color name="watch">#FF0D0E12</color>
+    <!-- The page's own colour, so opening it never flashes. -->
+    <style name="Watch" parent="android:Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/watch</item>
+        <item name="android:windowContentOverlay">@null</item>
+    </style>
 </resources>

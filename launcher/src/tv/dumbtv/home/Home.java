@@ -44,6 +44,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import tv.dumbtv.home.watch.Watch;
+
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -91,7 +93,8 @@ public final class Home extends Activity {
     /** The row picked on the rail while it has the focus, or null. */
     private Row railRow;
     private LinearLayout head;
-    private PlusIcon plusIcon;
+    private PlusIcon plusIcon, watchIcon;
+    private TextView plus, watch;
     /** The owner's rows as last built, to rebuild them only when Options changed them. */
     private String rowsBuilt;
     /** The app whose tile had the focus last; the banner shows its own suggestions if it posts any. */
@@ -649,11 +652,14 @@ public final class Home extends Activity {
                         && hero.getVisibility() == View.VISIBLE) {
                     return hero;
                 }
-                // The + button lies over the banner rather than above it, so it is named here.
-                if (direction == View.FOCUS_UP && focused == hero
-                        && chips.get(0).getVisibility() == View.VISIBLE) {
-                    return chips.get(0);
+                // The buttons lie over the banner rather than above it, so they are named here.
+                if (direction == View.FOCUS_UP && focused == hero) {
+                    if (watch.getVisibility() == View.VISIBLE) return watch;
+                    if (plus.getVisibility() == View.VISIBLE) return plus;
                 }
+                if (direction == View.FOCUS_LEFT && focused == plus && watch.getVisibility() == View.VISIBLE) return watch;
+                if (direction == View.FOCUS_RIGHT && focused == watch) return plus;
+                if (direction == View.FOCUS_LEFT && focused == watch) return watch;
                 // Down from the banner goes to the top row (the tile left there last), not back to
                 // whichever row had the focus before.
                 if (direction == View.FOCUS_DOWN && (chips.contains(focused) || focused == hero)) {
@@ -704,7 +710,7 @@ public final class Home extends Activity {
 
         // The + button on its own in the top right corner. A drawn + rather than a text one,
         // so it sits exactly in the middle of its circle.
-        TextView plus = chip("", v -> startActivity(new Intent(this, AllApps.class)));
+        plus = chip("", v -> startActivity(new Intent(this, AllApps.class)));
         plusIcon = new PlusIcon(dp(10), dp(2));
         plus.setForeground(plusIcon);
         plus.setPadding(0, 0, 0, 0);
@@ -715,6 +721,27 @@ public final class Home extends Activity {
         corner.rightMargin = dp(56);
         plus.setLayoutParams(corner);
         top.addView(plus);
+
+        // What to watch, left of the +: a clapperboard, which opens to its name under the remote.
+        watch = chip("", v -> startActivity(watchIntent()));
+        watchIcon = new WatchIcon(dp(15), dp(1.6f));
+        watch.setForeground(watchIcon);
+        watch.setContentDescription(L.t("What to watch"));
+        watch.setMinWidth(dp(PLUS));
+        watch.setPadding(0, 0, 0, 0);
+        View.OnFocusChangeListener grow = watch.getOnFocusChangeListener();
+        watch.setOnFocusChangeListener((view, has) -> {
+            grow.onFocusChange(view, has);
+            // Without a banner the clock is right beside it: no room for the name there.
+            boolean named = has && hero.getVisibility() == View.VISIBLE;
+            watch.setText(named ? L.t("What to watch") : "");
+            watch.setPadding(named ? dp(17) : 0, 0, named ? dp(PLUS - 2) : 0, 0);
+        });
+        FrameLayout.LayoutParams beside = new FrameLayout.LayoutParams(WRAP, dp(PLUS), Gravity.TOP | Gravity.END);
+        beside.topMargin = dp(32);
+        beside.rightMargin = dp(56 + PLUS + BESIDE);
+        watch.setLayoutParams(beside);
+        top.addView(watch);
         column.addView(top, new LinearLayout.LayoutParams(MATCH, WRAP));
 
         apps = new Row(Catalog.APPS, "Apps", column, -1);
@@ -743,8 +770,21 @@ public final class Home extends Activity {
         if (focused != null && focused.isAttachedToWindow()) focused.requestFocus();
     }
 
-    /** Diameter of the + button, in dp. */
-    private static final int PLUS = 38;
+    /** Diameter of the + and What to watch buttons, and the space between them, in dp. */
+    private static final int PLUS = 38, BESIDE = 10;
+
+    /**
+     * What to watch runs in its own process, so it is handed what it needs from home.conf rather
+     * than reading the file itself.
+     */
+    private Intent watchIntent() {
+        String clock = cfg.get(Config.CLOCK);
+        return new Intent(this, Watch.class)
+                .putExtra(Watch.KEY, cfg.get(Tmdb.KEY, "").trim())
+                .putExtra(Watch.LANGUAGE, L.lang())
+                .putExtra(Watch.H24, "24h".equals(clock) || "auto".equals(clock) && DateFormat.is24HourFormat(this))
+                .putExtra(Watch.STREMIO, "stremio".equals(cfg.get(Config.OPEN_IN)));
+    }
     /** Id of the "+ Add apps" card at the end of each app row. */
     private static final String ADD = "+add";
 
@@ -764,7 +804,7 @@ public final class Home extends Activity {
             lp.gravity = Gravity.TOP | Gravity.END;
             lp.topMargin = dp(32);
             lp.bottomMargin = dp(12);
-            lp.rightMargin += dp(PLUS + 20);
+            lp.rightMargin += dp(PLUS + 20 + (watch.getVisibility() == View.VISIBLE ? PLUS + BESIDE : 0));
         }
         head.setLayoutParams(lp);
     }
@@ -1088,12 +1128,14 @@ public final class Home extends Activity {
             Ui.focusStyle(c, accent, 0x8C2A2B2F, dp(PLUS / 2f));
             c.setVisibility(locked() ? View.GONE : View.VISIBLE);
         }
+        if (cfg.get(Tmdb.KEY, "").trim().isEmpty() || !"on".equals(cfg.get(Config.WATCH))) watch.setVisibility(View.GONE);
         meter.setVisibility("on".equals(cfg.get(Config.MEMORY)) ? View.VISIBLE : View.GONE);
         meter.setAccent(accent);
         hero.setAccent(accent);
         String speed = cfg.get(Config.PICKS_SPEED);
         hero.setInterval("off".equals(speed) ? 0 : Long.parseLong(speed) * 1000);
         plusIcon.setAccent(accent);
+        watchIcon.setAccent(accent);
         showPicks();
         placeTop();
         syncRows();
