@@ -778,11 +778,9 @@ public final class Home extends Activity {
      * than reading the file itself.
      */
     private Intent watchIntent() {
-        String clock = cfg.get(Config.CLOCK);
         return new Intent(this, Watch.class)
                 .putExtra(Watch.KEY, cfg.get(Tmdb.KEY, "").trim())
                 .putExtra(Watch.LANGUAGE, L.lang())
-                .putExtra(Watch.H24, "24h".equals(clock) || "auto".equals(clock) && DateFormat.is24HourFormat(this))
                 .putExtra(Watch.STREMIO, "stremio".equals(cfg.get(Config.OPEN_IN)));
     }
     /** Id of the "+ Add apps" card at the end of each app row. */

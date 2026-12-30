@@ -35,7 +35,8 @@ final class Stage extends View {
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private List<String> stills = new ArrayList<>();
-    private Title title, next;
+    private Title title;
+    private List<Title> next = new ArrayList<>(); // the likelier first
     private Bitmap front, back;
     private long since, shown; // when front came up; when this title's first picture did
     private int at, turns;
@@ -123,7 +124,7 @@ final class Stage extends View {
         }
         shown = SystemClock.uptimeMillis();
         title = t;
-        next = null;
+        next = new ArrayList<>();
         at = turns = 0;
         stills = new ArrayList<>();
         if (t == null) {
@@ -145,15 +146,19 @@ final class Stage extends View {
         play();
     }
 
-    /** The title that probably comes after this one. */
-    void next(Title t) {
-        next = t;
-        if (!t.backdrop.isEmpty()) Images.still(t.backdrop, () -> { });
+    /** The titles that may come after this one, the likelier first. */
+    void next(List<Title> titles) {
+        next = titles;
+        // The two likeliest only: more would push the posters out of memory.
+        for (Title t : titles.subList(0, Math.min(2, titles.size()))) if (!t.backdrop.isEmpty()) Images.still(t.backdrop, () -> { });
         if (running || title != null && title.trailers.isEmpty()) preload();
     }
 
     private void preload() {
-        if (next != null && !still) trailer.preload(next.trailers);
+        if (next.isEmpty() || still) return;
+        List<List<String>> trailers = new ArrayList<>();
+        for (Title t : next) trailers.add(t.trailers);
+        trailer.preload(trailers);
     }
 
     void play() {

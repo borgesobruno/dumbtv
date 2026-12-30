@@ -42,21 +42,25 @@ final class Trailer extends FrameLayout {
     private static final long PATIENCE_MS = 14000;
     /** With less than this free, the player would only push out something else that is needed. */
     private static final long ENOUGH = 120L << 20;
-    /** And with less than this, one player at a time: the next trailer is not fetched ahead. */
-    private static final long PLENTY = 320L << 20;
+    /** This much stays free whatever is fetched ahead. */
+    private static final long SPARE = 200L << 20;
+    /** What one that waits takes. A smaller player takes as much, and is blurred when its turn comes. */
+    private static final long WAITING = 100L << 20;
+    private static final int AHEAD = 5;
     /**
-     * Two players take turns: one shows the current title's trailer while the other fetches the
-     * next one's, muted. YouTube lays a pause button over the first four seconds after a start,
-     * a resume or a seek, but not after a change of speed: so the waiting one is not paused, it
-     * creeps along at a quarter of its speed, and is there at once when its turn comes. The one
-     * whose turn it is creeps too, until the picture in front of it goes: then go() gives it its
-     * speed and its sound.
+     * Players take turns: one shows the current title's trailer while the others fetch those that
+     * may be next, muted, one after the other. YouTube lays a pause button over the first four
+     * seconds after a start, a resume or a seek, but not after a change of speed: so a waiting
+     * one is not paused, it creeps along at a quarter of its speed, and is there at once when its
+     * turn comes. The one whose turn it is creeps too, until the picture in front of it goes:
+     * then go() gives it its speed and its sound.
      */
     private static final String PAGE = "<!doctype html><html><head><meta name=referrer content=strict-origin-when-cross-origin>"
             + "<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}"
             + ".d{position:absolute;left:0;right:0;top:-18%;bottom:-18%;opacity:0}.d.on{opacity:1}iframe{width:100%;height:100%;border:0;display:block}</style>"
-            + "</head><body><div class=d id=d0><div id=p0></div></div><div class=d id=d1><div id=p1></div></div><script>"
-            + "var api=false,mute=false,turn=0,live=-1,D=[{},{}],BARE=4300,still=false;"
+            + "</head><body><script>"
+            + "var api=false,mute=false,turn=0,live=-1,D=[],want=[],BARE=4300,still=false;"
+            + "for(var n=0;n<=" + AHEAD + ";n++){D.push({});document.body.insertAdjacentHTML('beforeend','<div class=d id=d'+n+'><div id=p'+n+'></div></div>')}"
             // A deck: pl its player, ok once it answers, key its video, pre while only fetching, held once fetched, go once seen.
             + "function load(i){var d=D[i];if(!api||!d.key)return;"
             + "if(!d.pl){d.pl=new YT.Player('p'+i,{host:'https://www.youtube-nocookie.com',videoId:d.key,playerVars:{autoplay:1,mute:1,controls:0,rel:0,playsinline:1,fs:0,"
@@ -65,7 +69,7 @@ final class Trailer extends FrameLayout {
             + "onStateChange:function(e){state(i,e.data)},onError:function(e){failed(i,e.data)}}})}"
             + "else if(d.ok){sound(i);d.pl.loadVideoById(d.key)}}"
             + "function state(i,s){var d=D[i];if(!d.key)return;"
-            + "if(s==1&&!d.bare){d.bare=Date.now()+BARE;d.pl.setPlaybackRate(.25);if(d.pre){d.held=true;if(still)d.pl.pauseVideo();A.fetched()}"
+            + "if(s==1&&!d.bare){d.bare=Date.now()+BARE;d.pl.setPlaybackRate(.25);if(d.pre){d.held=true;if(still)d.pl.pauseVideo();A.fetched();fill()}"
             + "else on(i);return}"
             + "if(s==0&&!d.pre&&i==live)A.over(turn)}"
             // The deck now on: it can be seen when nothing is laid over it.
@@ -76,23 +80,32 @@ final class Trailer extends FrameLayout {
             + "function swell(i,t,v){var d=D[i];if(t!=turn||mute||d.pre)return;d.pl.unMute();d.pl.setVolume(v);"
             + "if(v<80)setTimeout(function(){swell(i,t,v+10)},130)}"
             // Never far from its start.
-            + "setInterval(function(){for(var i=0;i<2;i++){var d=D[i];if(d.pre&&d.held&&d.pl.getCurrentTime()>8){"
+            + "setInterval(function(){for(var i=0;i<D.length;i++){var d=D[i];if(d.pre&&d.held&&d.pl.getCurrentTime()>8){"
             + "d.pl.seekTo(0,true);d.bare=Date.now()+BARE}}},1000);"
             + "function failed(i,c){var d=D[i],k=d.key;if(!k)return;d.key=null;if(d.pre)A.unfit(k,c);else if(i==live)A.failed(turn,c)}"
             + "function sound(i){var d=D[i];if(!d.ok)return;if(mute||!d.go){d.pl.mute()}else{d.pl.unMute();d.pl.setVolume(80)}}"
             + "function drop(i){var d=D[i];d.key=null;d.pre=d.held=d.go=false;d.bare=0;if(d.ok)d.pl.stopVideo()}"
-            + "function show(i){live=i;for(var n=0;n<2;n++)document.getElementById('d'+n).className=n==i?'d on':'d'}"
-            + "function play(k,m,t){mute=m;turn=t;var i=D[0].key==k?0:D[1].key==k?1:-1;"
+            + "function show(i){live=i;for(var n=0;n<D.length;n++)document.getElementById('d'+n).className=n==i?'d on':'d'}"
+            + "function play(k,m,t){mute=m;turn=t;var i=at(k);"
             + "if(i>=0&&D[i].pre){var d=D[i],h=d.held;d.pre=d.held=d.go=false;show(i);if(h)on(i);return}"
-            + "i=live<0?0:live;D[i].pre=D[i].held=D[i].go=false;D[i].bare=0;D[i].key=k;show(i);load(i)}"
-            + "function pre(k){if(D[0].key==k||D[1].key==k)return;var i=live==0?1:0;var d=D[i];d.key=k;d.pre=true;d.held=d.go=false;d.bare=0;load(i)}"
-            + "function lone(){for(var i=0;i<2;i++)if(D[i].pre)drop(i)}"
-            + "function stop(t){turn=t;if(live>=0&&!D[live].pre)drop(live)}"
+            + "i=free();if(i<0)i=Math.max(0,at(want[want.length-1]));D[i].pre=D[i].held=D[i].go=false;D[i].bare=0;D[i].key=k;show(i);load(i)}"
+            + "function at(k){for(var i=0;i<D.length;i++)if(D[i].key==k)return i;return -1}"
+            // What to have waiting, the likelier first; what is no longer in it goes.
+            + "function pre(w){want=w;for(var i=0;i<D.length;i++)if(D[i].pre&&w.indexOf(D[i].key)<0)drop(i);fill()}"
+            + "function free(){for(var i=0;i<D.length;i++)if(i!=live&&!D[i].key)return i;return -1}"
+            // One at a time: the first has the connection to itself.
+            + "function fill(){for(var n=0;n<want.length;n++){var i=at(want[n]);if(i>=0){if(D[i].pre&&!D[i].held)return;continue}"
+            + "i=free();if(i<0)return;"
+            + "var d=D[i];d.key=want[n];d.pre=true;d.held=d.go=false;d.bare=0;load(i);return}}"
+            + "function stop(t){turn=t;if(live>=0&&!D[live].pre)keep(live)}"
+            // The one just left waits too, where it was: going back to it is as quick. The next pre() may let it go.
+            + "function keep(i){var d=D[i];if(!want.length||!d.key||!d.ok||!d.bare||d.pl.getPlayerState()!=1){drop(i);return}"
+            + "d.pre=d.held=true;d.go=false;d.pl.mute();d.pl.setPlaybackRate(.25);if(still)d.pl.pauseVideo()}"
             // Covered or left: the waiting one waits for real.
-            + "function rest(b){still=b;for(var i=0;i<2;i++){var d=D[i];if(!d.pre||!d.held)continue;"
+            + "function rest(b){still=b;for(var i=0;i<D.length;i++){var d=D[i];if(!d.pre||!d.held)continue;"
             + "if(b)d.pl.pauseVideo();else{d.pl.playVideo();d.bare=Date.now()+BARE}}}"
             + "function hush(m){mute=m;if(live>=0)sound(live)}"
-            + "function onYouTubeIframeAPIReady(){api=true;load(0);load(1)}A.ready()"
+            + "function onYouTubeIframeAPIReady(){api=true;for(var i=0;i<D.length;i++)load(i)}A.ready()"
             + "</script><script src='https://www.youtube.com/iframe_api' onerror='A.failed(turn,-1)'></script></body></html>";
 
     private final Listener listener;
@@ -104,8 +117,9 @@ final class Trailer extends FrameLayout {
     private int turn; // which request an answer belongs to
     private long asked;
     private boolean running;
-    private boolean lone; // no second player: the TV needs the memory
-    private List<String> coming = new ArrayList<>(); // the next title's trailers, best first
+    private int most = AHEAD; // how many may be fetched ahead: fewer once the TV needs the memory
+    private int ahead; // how many were asked for last
+    private List<List<String>> coming = new ArrayList<>(); // the next titles' trailers, best first
     private boolean without; // no web view here, or no memory for one
     private final Set<String> unfit = new HashSet<>(); // videos YouTube will not play here
     private final Runnable giveUp = () -> {
@@ -191,6 +205,7 @@ final class Trailer extends FrameLayout {
         ready = false;
         waiting.setLength(0);
         keys.clear();
+        ahead = 0;
         removeCallbacks(giveUp);
         turn++;
         over();
@@ -206,21 +221,31 @@ final class Trailer extends FrameLayout {
         release();
     }
 
-    /** From now on, no trailer is fetched ahead. */
-    void lone() {
-        lone = true;
-        js("lone()");
+    /** From now on, no more than this many trailers are fetched ahead. */
+    void ahead(int count) {
+        most = Math.min(most, count);
+        if (ahead > most) preload(coming);
     }
 
-    /** Fetches the trailer that will probably be wanted next. */
-    void preload(List<String> candidates) {
-        coming = new ArrayList<>();
-        if (web == null || lone) return;
-        for (String k : candidates) if (!unfit.contains(k)) coming.add(k);
-        if (coming.isEmpty()) return;
+    /** Fetches the trailers that will probably be wanted next: the likelier title first. */
+    void preload(List<List<String>> titles) {
+        coming = titles;
+        if (web == null) return;
         ActivityManager.MemoryInfo m = memory();
-        if (m.lowMemory || m.availMem < PLENTY) js("lone()");
-        else js("pre('" + clean(coming.get(0)) + "')");
+        // What already waits is counted as free: it makes room for what is asked for now.
+        long free = m.lowMemory ? 0 : m.availMem + ahead * WAITING;
+        StringBuilder want = new StringBuilder();
+        ahead = 0;
+        for (List<String> candidates : titles) {
+            if (ahead >= most || free - (ahead + 1) * WAITING < SPARE) break;
+            for (String k : candidates) {
+                if (unfit.contains(k)) continue;
+                want.append(ahead++ > 0 ? ",'" : "'").append(clean(k)).append('\'');
+                break;
+            }
+        }
+        Log.i("dumbtv", "trailer: " + ahead + " ahead, " + (m.availMem >> 20) + " MB free");
+        js("pre([" + want + "])");
     }
 
     private static String clean(String key) {
@@ -343,14 +368,24 @@ final class Trailer extends FrameLayout {
 
     @JavascriptInterface
     public void fetched() {
-        post(() -> Log.i("dumbtv", "trailer: next one is ready"));
+        post(() -> {
+            ActivityManager.MemoryInfo m = memory();
+            Log.i("dumbtv", "trailer: next one is ready, " + (m.availMem >> 20) + " MB free");
+            // It took more than expected: from now on, one less.
+            if (ahead > 0 && (m.lowMemory || m.availMem < ENOUGH)) ahead(ahead - 1);
+        });
     }
 
     @JavascriptInterface
     public void unfit(String key, int code) {
         post(() -> {
+            if (code == 5 && ahead > 1) { // not the video: the TV cannot play this many at once
+                Log.i("dumbtv", "trailer: " + (ahead - 1) + " ahead is all this TV can do");
+                ahead(ahead - 1);
+                return;
+            }
             unfit.add(key);
-            preload(coming);
+            preload(coming); // its title's next best
         });
     }
 

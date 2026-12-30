@@ -52,6 +52,7 @@ final class Ideas {
 
     static final class Row {
         String label;
+        String also = ""; // a language to let in beside the chosen ones
         final List<Query> queries = new ArrayList<>();
         final List<Title> items = new ArrayList<>();
         boolean started, loading, done, failed;
@@ -62,7 +63,7 @@ final class Ideas {
             JSONArray q = new JSONArray(), t = new JSONArray();
             for (Query one : queries) q.put(one.save());
             for (Title one : items) t.put(one.save());
-            return new JSONObject().put("label", label).put("done", done).put("focus", focus)
+            return new JSONObject().put("label", label).put("also", also).put("done", done).put("focus", focus)
                     .put("queries", q).put("items", t);
         }
     }
@@ -76,6 +77,7 @@ final class Ideas {
             JSONObject o = saved.getJSONObject(i);
             Row r = new Row();
             r.label = o.getString("label");
+            r.also = o.optString("also");
             for (JSONObject q : Tmdb.each(o, "queries")) r.queries.add(new Query(q));
             for (JSONObject t : Tmdb.each(o, "items")) r.items.add(new Title(t, "movie"));
             for (Title t : r.items) shown.add(t.key());
@@ -125,10 +127,10 @@ final class Ideas {
         {"On a killer's trail", "with_keywords=10714&vote_average.gte=6.7&vote_count.gte=250", "with_keywords=10714&vote_average.gte=7.4&vote_count.gte=80"},
     };
     private static final String[][] CINEMAS = {
-        {"KR", "Korean cinema"}, {"JP", "Japanese cinema"}, {"IT", "Italian cinema"}, {"ES", "Spanish cinema"},
-        {"DK|SE|NO", "Nordic chill"}, {"FR", "French cinema"}, {"BE", "Belgian cinema"}, {"GB", "With a British accent"},
-        {"BR|AR|MX|CL", "From Latin America"}, {"IR|TR", "From Iran and Turkey"}, {"HK|CN|TW", "Hong Kong, China, Taiwan"},
-        {"DE|AT", "German cinema"}, {"IN", "Indian cinema"},
+        {"KR", "Korean cinema", "ko"}, {"JP", "Japanese cinema", "ja"}, {"IT", "Italian cinema", "it"}, {"ES", "Spanish cinema", "es"},
+        {"DK|SE|NO", "Nordic chill", "da|sv|no"}, {"FR", "French cinema", "fr"}, {"BE", "Belgian cinema", "fr|nl"},
+        {"GB", "With a British accent", "en"}, {"BR|AR|MX|CL", "From Latin America", "es|pt"}, {"IR|TR", "From Iran and Turkey", "fa|tr"},
+        {"HK|CN|TW", "Hong Kong, China, Taiwan", "zh|cn"}, {"DE|AT", "German cinema", "de"}, {"IN", "Indian cinema", "hi"},
     };
     private static final int[] DECADES = {1950, 1960, 1970, 1980, 1990, 2000, 2010};
 
@@ -157,11 +159,9 @@ final class Ideas {
             String on = Filters.offers(installed);
             add(rows, f, "On your apps already", "vote_average.gte=6.6&vote_count.gte=150" + on, "vote_average.gte=7.3&vote_count.gte=80" + on, 40, false);
         }
-        List<Title> opened = Prefs.list("opened");
-        if (!opened.isEmpty()) {
-            Title t = opened.get(random.nextInt(opened.size()));
-            if (f.wants(t.type)) rows.add(like(t));
-        }
+        List<Title> opened = new ArrayList<>();
+        for (Title t : Prefs.list("opened")) if (f.wants(t.type) && Prefs.speaks(t.language)) opened.add(t);
+        if (!opened.isEmpty()) rows.add(like(opened.get(random.nextInt(opened.size()))));
         Calendar yearAgo = Calendar.getInstance();
         yearAgo.add(Calendar.MONTH, -14);
         String since = String.format(java.util.Locale.ROOT, "%tF", yearAgo);
@@ -170,9 +170,17 @@ final class Ideas {
         for (String[] t : THEMES) add(pool, f, t[0], t[1], t[2], 12, false);
         Collections.shuffle(pool, random);
         pool = new ArrayList<>(pool.subList(0, Math.min(8, pool.size())));
-        String[] cinema = CINEMAS[random.nextInt(CINEMAS.length)];
-        add(pool, f, cinema[1], "with_origin_country=" + cinema[0] + "&vote_average.gte=6.8&vote_count.gte=100",
-                f.kind == 2 ? "with_origin_country=" + cinema[0] + "&vote_average.gte=7.3&vote_count.gte=30" : null, 15, false);
+        List<String[]> cinemas = new ArrayList<>();
+        for (String[] one : CINEMAS) {
+            boolean spoken = false;
+            for (String l : one[2].split("\\|")) spoken |= Prefs.speaks(l);
+            if (spoken) cinemas.add(one);
+        }
+        if (!cinemas.isEmpty()) {
+            String[] cinema = cinemas.get(random.nextInt(cinemas.size()));
+            add(pool, f, cinema[1], "with_origin_country=" + cinema[0] + "&vote_average.gte=6.8&vote_count.gte=100",
+                    f.kind == 2 ? "with_origin_country=" + cinema[0] + "&vote_average.gte=7.3&vote_count.gte=30" : null, 15, false);
+        }
         int d = DECADES[random.nextInt(DECADES.length)];
         add(pool, f, Words.f("Back to the %ss", "" + (d < 2000 ? d - 1900 : d)),
                 "primary_release_date.gte=" + d + "-01-01&primary_release_date.lte=" + (d + 9) + "-12-31&vote_average.gte=7&vote_count.gte=250",
@@ -201,6 +209,7 @@ final class Ideas {
     Row like(Title t) {
         Row r = new Row();
         r.label = Words.f("In the spirit of %s", t.name);
+        r.also = t.language;
         shown.add(t.key());
         r.queries.add(new Query("/" + t.type + "/" + t.id + "/recommendations?language=" + Words.tag(), 2, true));
         return r;
@@ -209,9 +218,8 @@ final class Ideas {
     private static void add(List<Row> rows, Filters f, String label, String movie, String tv, int cap, boolean ordered) {
         Row r = new Row();
         r.label = Words.t(label);
-        String m = movie == null ? null : f.path("movie", movie), s = tv == null ? null : f.path("tv", tv);
-        if (m != null) r.queries.add(new Query(m, cap, ordered));
-        if (s != null) r.queries.add(new Query(s, cap, ordered));
+        if (movie != null) for (String q : f.paths("movie", movie)) r.queries.add(new Query(q, cap, ordered));
+        if (tv != null) for (String q : f.paths("tv", tv)) r.queries.add(new Query(q, cap, ordered));
         if (!r.queries.isEmpty()) rows.add(r);
     }
 
@@ -242,6 +250,8 @@ final class Ideas {
                     for (List<Title> p : pages) {
                         if (i >= p.size()) continue;
                         Title t = p.get(i);
+                        // What TMDB recommends beside a title comes in any language.
+                        if (!r.also.isEmpty() && !Prefs.speaks(t.language) && !r.also.equals(t.language)) continue;
                         if (t.poster.isEmpty() || t.name.isEmpty() || hidden.contains(t.key()) || !shown.add(t.key())) continue;
                         r.items.add(t);
                     }

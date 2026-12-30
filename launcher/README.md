@@ -38,17 +38,19 @@ A home screen for Fire TV that does one job: show your apps and your HDMI inputs
 
 With a TMDB key set, a clapperboard appears beside the + at the top right. It opens a
 catalogue of films and series: rows of ideas that change from one visit to the next, and
-filters by genre, theme, years, length, rating, country and service. Stay on a title and
-its picture gives way, after a second, to its trailer; left alone, the trailer takes the
-whole screen. OK opens the title in the service's app or in Stremio, hold OK for more
-(your list, already seen, more like this). Back goes up to the tabs, then to All, then
-home.
+filters by genre, theme, years, length, rating, country and service. Filters › Languages
+keeps to the languages you watch (yours and English until you choose). Stay on a title
+and its picture gives way, after a second, to its trailer; left alone, the trailer takes
+the whole screen. The trailers of the titles around it are fetched ahead, up to five, so
+that the next one starts at once. OK opens the title in the service's app or in Stremio,
+hold OK for more (your list, already seen, more like this). Back goes up to the tabs,
+then to All, then home.
 
 It runs in a process of its own, `:watch`, the only one that loads a web view (for
 YouTube's player). Leaving it by Back, HOME, another app or standby ends that process
-and the player with it, so the home screen stays as light as before. When the TV is short
-of memory it does without the second player that fetches the next trailer, then without
-trailers. `watch=off`, or Options › What to watch, hides the button.
+and the player with it, so the home screen stays as light as before. When the TV is
+short of memory it fetches fewer trailers ahead, then none, then does without trailers.
+`watch=off`, or Options › What to watch, hides the button.
 
 ## Install
 

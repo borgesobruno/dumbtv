@@ -13,16 +13,18 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
 /** Every filter on one screen: what to filter by, its choices, and what is left, live. */
 @SuppressLint("ViewConstructor")
 final class Sheet extends FrameLayout {
-    private static final String[] NAMES = {"Genres", "Themes", "Years", "Length", "Rating", "Countries", "Where to watch", "Settings"};
+    private static final String[] NAMES = {"Genres", "Themes", "Years", "Length", "Rating", "Countries", "Languages", "Where to watch", "Settings"};
     private static final int TOP = 72;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT, MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private final Filters filters;
+    private final Set<Filters.Choice> languages = new LinkedHashSet<>();
     private final Column names, body, side;
     private final Chip[] name = new Chip[NAMES.length];
     private final TextView count;
@@ -35,6 +37,9 @@ final class Sheet extends FrameLayout {
     Sheet(Context c, Filters filters, int margin, int width, int page, Runnable close) {
         super(c);
         this.filters = filters;
+        for (Filters.Choice l : Filters.LANGUAGES) {
+            for (String code : l.movie.split("\\|")) if (Prefs.languages().contains(code)) languages.add(l);
+        }
         setBackgroundColor(page);
         setClickable(true); // nothing behind it answers a finger
 
@@ -143,7 +148,8 @@ final class Sheet extends FrameLayout {
             case 3: lengths(); break;
             case 4: ratings(); break;
             case 5: several(Filters.COUNTRIES, filters.countries); break;
-            case 6: services(); break;
+            case 6: languages(); break;
+            case 7: services(); break;
             default: settings(); break;
         }
         body.setAlpha(0);
@@ -156,7 +162,8 @@ final class Sheet extends FrameLayout {
         String[] now = {Tmdb.join(Filters.labels(filters.genres), filters.anyGenre ? Words.t(" or ") : " + "),
                 Tmdb.join(Filters.labels(filters.themes), ", "), filters.years() ? filters.yearsLabel() : "", length(),
                 filters.rating == null ? "" : Filters.ratingLabel(filters.rating),
-                Tmdb.join(Filters.labels(filters.countries), ", "), Tmdb.join(filters.names(), ", "), ""};
+                Tmdb.join(Filters.labels(filters.countries), ", "), Tmdb.join(Filters.labels(languages), ", "),
+                Tmdb.join(filters.names(), ", "), ""};
         for (int i = 0; i < NAMES.length; i++) {
             String called = Words.t(NAMES[i]);
             SpannableString s = new SpannableString(now[i].isEmpty() ? called : called + "\n" + now[i]);
@@ -332,6 +339,41 @@ final class Sheet extends FrameLayout {
         List<String> labels = new ArrayList<>();
         for (String r : Filters.RATINGS) labels.add(Filters.ratingLabel(r));
         one(Arrays.asList(Filters.RATINGS), labels, filters.rating, true, r -> filters.rating = r);
+    }
+
+    /** Kept from one evening to the next: "Clear all" leaves it alone. */
+    private void languages() {
+        Flow f = flow();
+        List<Chip> chips = new ArrayList<>();
+        Chip any = new Chip(getContext(), Chip.OPTION, Words.t("Any language"), () -> {
+            languages.clear();
+            spoken(chips);
+        });
+        chips.add(any);
+        f.addView(any);
+        for (Filters.Choice l : Filters.LANGUAGES) {
+            Chip chip = new Chip(getContext(), Chip.OPTION, l.label(), () -> {
+                if (!languages.remove(l)) languages.add(l);
+                spoken(chips);
+            });
+            chips.add(chip);
+            f.addView(chip);
+        }
+        light(chips);
+        note(Words.t("The language a film or series was made in. Kept until you change it; a country picked under Countries goes first."));
+    }
+
+    private void spoken(List<Chip> chips) {
+        List<String> codes = new ArrayList<>();
+        for (Filters.Choice l : languages) codes.add(l.movie);
+        Prefs.languages(codes);
+        light(chips);
+        changed();
+    }
+
+    private void light(List<Chip> chips) {
+        chips.get(0).on(languages.isEmpty());
+        for (int i = 0; i < Filters.LANGUAGES.length; i++) chips.get(i + 1).on(languages.contains(Filters.LANGUAGES[i]));
     }
 
     private void services() {

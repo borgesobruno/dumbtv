@@ -10,7 +10,6 @@ import android.os.Process;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
-import android.text.format.DateFormat;
 import android.text.style.ForegroundColorSpan;
 import android.util.Log;
 import android.view.Gravity;
@@ -27,9 +26,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import org.json.JSONArray;
@@ -50,8 +47,8 @@ import org.json.JSONObject;
  */
 public final class Watch extends Activity implements Rows.Listener, Stage.Listener {
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT, MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
-    /** What the home screen opens this with: its TMDB key, language, 24-hour clock, and where OK goes. */
-    public static final String KEY = "key", LANGUAGE = "language", H24 = "h24", STREMIO = "stremio";
+    /** What the home screen opens this with: its TMDB key, language, and where OK goes. */
+    public static final String KEY = "key", LANGUAGE = "language", STREMIO = "stremio";
     private static final float REST = 0.74f; // the picture's share of the screen while browsing
     private static final int ROWS_TOP = 353, INFO_BOTTOM = 339, LIST = 3;
     /** The trailer is enlarged about its middle while browsing: a scope film's black bands fall outside. */
@@ -75,7 +72,7 @@ public final class Watch extends Activity implements Rows.Listener, Stage.Listen
     private Column menu;
     private LinearLayout bar, info;
     private ImageView logo;
-    private TextView name, meta, overview, people, where, clock, date;
+    private TextView name, meta, overview, people, where;
     private Chip open, filter, clear, sound;
     private final Chip[] tabs = new Chip[4];
     private Sheet sheet;
@@ -84,7 +81,7 @@ public final class Watch extends Activity implements Rows.Listener, Stage.Listen
     private boolean wanted; // full screen, as soon as the trailer is in sight
     private ValueAnimator scene, tint;
     private Title current;
-    private final Runnable details = this::details, basics = this::basics, tick = this::tick,
+    private final Runnable details = this::details, basics = this::basics,
             idle = () -> {
                 if (stage.playing() && sheet == null && menu.getVisibility() != View.VISIBLE && Prefs.trailers() == Prefs.FULL) cinema(true);
             };
@@ -174,21 +171,6 @@ public final class Watch extends Activity implements Rows.Listener, Stage.Listen
         lr.topMargin = U.px(ROWS_TOP);
         front.addView(rows, lr);
 
-        LinearLayout head = new LinearLayout(this);
-        head.setOrientation(LinearLayout.VERTICAL);
-        clock = text(20, U.INK, U.MEDIUM, 1);
-        clock.setGravity(Gravity.RIGHT);
-        clock.setShadowLayer(U.px(8), 0, 0, 0x99000000);
-        date = text(10.5f, 0xB3FFFFFF, U.MEDIUM, 1);
-        date.setGravity(Gravity.RIGHT);
-        date.setShadowLayer(U.px(6), 0, 0, 0x99000000);
-        date.setPadding(0, U.px(3), 0, 0);
-        head.addView(clock, new LinearLayout.LayoutParams(MATCH, WRAP));
-        head.addView(date, new LinearLayout.LayoutParams(MATCH, WRAP));
-        FrameLayout.LayoutParams lh = new FrameLayout.LayoutParams(U.px(200), WRAP, Gravity.TOP | Gravity.RIGHT);
-        lh.topMargin = U.px(28);
-        lh.rightMargin = margin;
-        front.addView(head, lh);
         buildBar();
         setContentView(root);
         scene(0);
@@ -257,15 +239,6 @@ public final class Watch extends Activity implements Rows.Listener, Stage.Listen
         clear.setVisibility(asked.isEmpty() ? View.GONE : View.VISIBLE);
         sound.icon(Prefs.muted() ? Chip.MUTED : Chip.SOUND);
         sound.setContentDescription(Words.t(Prefs.muted() ? "Turn the trailers' sound on" : "Turn the trailers' sound off"));
-    }
-
-    private void tick() {
-        Date now = new Date();
-        Locale l = Words.locale();
-        clock.setText(new SimpleDateFormat(getIntent().getBooleanExtra(H24, true) ? "HH:mm" : "h:mm a", l).format(now));
-        date.setText(new SimpleDateFormat(DateFormat.getBestDateTimePattern(l, "EEEEdMMMM"), l).format(now));
-        clock.removeCallbacks(tick);
-        clock.postDelayed(tick, 60000 - System.currentTimeMillis() % 60000 + 50);
     }
 
     // ---- The scene: browsing, or the trailer alone ----
@@ -399,14 +372,21 @@ public final class Watch extends Activity implements Rows.Listener, Stage.Listen
             describe(t);
             if (!had) appear();
             stage.details(t);
-            Title next = rows.after();
-            if (next == null) return;
-            Tmdb.details(next, n -> {
-                if (n == null || t != current) return;
-                if (n.logo != null && !n.logo.isEmpty()) Images.logo(n.logo, () -> { });
-                stage.next(n);
-            });
+            ahead(t, rows.after());
         });
+    }
+
+    /** Gets the titles that may come after t ready; told together, so that none that already waits is let go. */
+    private void ahead(Title t, List<Title> after) {
+        List<Title> ready = new ArrayList<>(after);
+        int[] left = {after.size()};
+        for (Title a : after) {
+            Tmdb.details(a, n -> {
+                if (n == null) ready.remove(a);
+                else if (n.logo != null && !n.logo.isEmpty()) Images.logo(n.logo, () -> { });
+                if (--left[0] == 0 && t == current) stage.next(ready);
+            });
+        }
     }
 
     private void describe(Title t) {
@@ -474,7 +454,7 @@ public final class Watch extends Activity implements Rows.Listener, Stage.Listen
 
     private void filters() {
         if (sheet != null) return;
-        String before = filters.summary() + Prefs.region();
+        String before = filters.summary() + Prefs.region() + Prefs.languages();
         stage.hold(true);
         sheet = new Sheet(this, filters, margin, width, page, this::onBackPressed);
         sheet.setTag(before);
@@ -489,7 +469,7 @@ public final class Watch extends Activity implements Rows.Listener, Stage.Listen
         Sheet s = sheet;
         sheet = null;
         front.setVisibility(View.VISIBLE);
-        boolean changed = !s.getTag().equals(filters.summary() + Prefs.region());
+        boolean changed = !s.getTag().equals(filters.summary() + Prefs.region() + Prefs.languages());
         if (changed && tab == LIST) tab = 0;
         rows.requestFocus();
         s.animate().alpha(0).setDuration(160).withEndAction(() -> root.removeView(s)).start();
@@ -646,14 +626,12 @@ public final class Watch extends Activity implements Rows.Listener, Stage.Listen
     @Override
     protected void onResume() {
         super.onResume();
-        tick();
         stage.hold(sheet != null);
     }
 
     /** Silence, before anything else: what comes next may be a film. */
     @Override
     protected void onPause() {
-        clock.removeCallbacks(tick);
         root.removeCallbacks(idle);
         if (alone) cinema(false);
         stage.hold(true);
@@ -682,9 +660,10 @@ public final class Watch extends Activity implements Rows.Listener, Stage.Listen
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
+        if (level == TRIM_MEMORY_RUNNING_MODERATE) stage.trailer.ahead(2);
         if (level == TRIM_MEMORY_RUNNING_LOW) {
             Images.trim(false);
-            stage.trailer.lone();
+            stage.trailer.ahead(0);
         }
         if (level == TRIM_MEMORY_RUNNING_CRITICAL) {
             Images.trim(false);

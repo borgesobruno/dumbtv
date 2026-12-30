@@ -152,6 +152,11 @@ final class Words {
         add("Length", "Durée", "Duração");
         add("Rating", "Note", "Classificação");
         add("Countries", "Pays", "Países");
+        add("Languages", "Langues", "Línguas");
+        add("Any language", "Toutes", "Todas");
+        add("The language a film or series was made in. Kept until you change it; a country picked under Countries goes first.",
+                "La langue de tournage du film ou de la série. Le choix est gardé ; un pays choisi dans Pays passe avant.",
+                "A língua original do filme ou da série. A escolha fica guardada; um país escolhido em Países passa à frente.");
         add("Where to watch", "Où regarder", "Onde ver");
         add("Settings", "Réglages", "Definições");
         add("Clear all", "Tout effacer", "Limpar tudo");
@@ -195,6 +200,27 @@ final class Words {
                         + "Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.",
                 "Filmes e imagens: TMDB. Disponibilidade: JustWatch. Trailers: YouTube, segundo os seus termos de serviço (youtube.com/t/terms). "
                         + "Este produto usa a API do TMDB mas não é aprovado nem certificado pelo TMDB.");
+
+        // Filters: the languages
+        add("French", "Français", "Francês");
+        add("English", "Anglais", "Inglês");
+        add("Spanish", "Espagnol", "Espanhol");
+        add("Italian", "Italien", "Italiano");
+        add("Portuguese", "Portugais", "Português");
+        add("German", "Allemand", "Alemão");
+        add("Dutch", "Néerlandais", "Neerlandês");
+        add("Danish", "Danois", "Dinamarquês");
+        add("Swedish", "Suédois", "Sueco");
+        add("Norwegian", "Norvégien", "Norueguês");
+        add("Polish", "Polonais", "Polaco");
+        add("Russian", "Russe", "Russo");
+        add("Turkish", "Turc", "Turco");
+        add("Arabic", "Arabe", "Árabe");
+        add("Persian", "Persan", "Persa");
+        add("Korean", "Coréen", "Coreano");
+        add("Japanese", "Japonais", "Japonês");
+        add("Chinese", "Chinois", "Chinês");
+        add("Hindi", "Hindi", "Hindi");
 
         // Filters: the choices
         add("Action", "Action", "Ação");

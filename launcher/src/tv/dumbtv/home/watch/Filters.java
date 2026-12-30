@@ -2,9 +2,12 @@ package tv.dumbtv.home.watch;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -61,6 +64,13 @@ final class Filters {
         same("South Korea", "KR"), same("Japan", "JP"), same("China", "CN"), same("Hong Kong", "HK"),
         same("India", "IN"), same("Iran", "IR"), same("Turkey", "TR"), same("Australia", "AU"),
     };
+    /** Chosen once and kept, unlike the rest: see {@link Prefs#languages}. */
+    static final Choice[] LANGUAGES = {
+        same("French", "fr"), same("English", "en"), same("Spanish", "es"), same("Italian", "it"), same("Portuguese", "pt"),
+        same("German", "de"), same("Dutch", "nl"), same("Danish", "da"), same("Swedish", "sv"), same("Norwegian", "no"),
+        same("Polish", "pl"), same("Russian", "ru"), same("Turkish", "tr"), same("Arabic", "ar"), same("Persian", "fa"),
+        same("Korean", "ko"), same("Japanese", "ja"), same("Chinese", "zh|cn"), same("Hindi", "hi"),
+    };
     static final Choice[] LENGTHS = {
         same("Under 1 h 30", "with_runtime.gte=50&with_runtime.lte=90"),
         same("1 h 30 to 2 h", "with_runtime.gte=90&with_runtime.lte=120"),
@@ -74,6 +84,7 @@ final class Filters {
     static final String[] RATINGS = {"6", "6.5", "7", "7.5", "8"};
     static final int FIRST_YEAR = 1920, LAST_YEAR = Calendar.getInstance().get(Calendar.YEAR);
     private static final String[] TYPES = {"", "movie", "tv"};
+    private static final Pattern VOTES = Pattern.compile("(vote_count\\.[gl]te=)(\\d+)");
 
     int kind; // 0 both, 1 films, 2 series
     final Set<Choice> genres = new LinkedHashSet<>(), themes = new LinkedHashSet<>(), countries = new LinkedHashSet<>();
@@ -110,6 +121,36 @@ final class Filters {
 
     /** The search for one kind, with {@code more} on top; null when these filters leave that kind out. */
     String path(String type, String more) {
+        return path(type, more, Prefs.languages());
+    }
+
+    /**
+     * The same as one search or two: English apart from the other languages. In one search it
+     * would leave them next to no room, and their titles get far fewer votes on TMDB.
+     */
+    List<String> paths(String type, String more) {
+        List<String> others = countries.isEmpty() ? Prefs.languages() : new ArrayList<>();
+        boolean english = others.remove("en");
+        List<String> out = new ArrayList<>();
+        if (english) out.add(path(type, more, Collections.singletonList("en")));
+        if (!others.isEmpty()) out.add(path(type, fewer(more), others));
+        if (out.isEmpty()) out.add(path(type, more)); // any language, or a country's
+        out.removeAll(Collections.singleton(null)); // this kind is left out
+        return out;
+    }
+
+    /** The numbers of votes asked for, brought down to what titles in other languages than English get. */
+    private static String fewer(String more) {
+        Matcher m = VOTES.matcher(more);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            int n = Integer.parseInt(m.group(2));
+            m.appendReplacement(out, m.group(1) + Math.max(n / 4, Math.min(n, 25)));
+        }
+        return m.appendTail(out).toString();
+    }
+
+    private String path(String type, String more, List<String> languages) {
         if (!wants(type)) return null;
         boolean tv = "tv".equals(type);
         if (kind == 0 && (tv ? length != null && episodes == null : episodes != null && length == null)) return null;
@@ -124,7 +165,9 @@ final class Filters {
             q.append("&with_genres=").append(Tmdb.join(new ArrayList<>(ids), anyGenre ? "|" : ","));
         }
         if (!themes.isEmpty()) q.append("&with_keywords=").append(values(themes));
+        // A country was picked for this search: that says more than the usual languages.
         if (!countries.isEmpty()) q.append("&with_origin_country=").append(values(countries));
+        else if (!languages.isEmpty()) q.append("&with_original_language=").append(Tmdb.join(languages, "|"));
         if (!services.isEmpty()) {
             List<String> ids = new ArrayList<>();
             for (Open.Service s : services) ids.add(s.ids());

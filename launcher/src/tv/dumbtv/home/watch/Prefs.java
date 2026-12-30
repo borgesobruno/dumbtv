@@ -82,6 +82,24 @@ final class Prefs {
         p.edit().putString("region", r).apply();
     }
 
+    /** The languages films and series are to be in, as TMDB codes; none: any. The screen's own and English until chosen. */
+    static List<String> languages() {
+        String s = p.getString("languages", null);
+        if (s == null) s = "en".equals(Words.lang()) ? "en" : Words.lang() + "|en";
+        List<String> out = new ArrayList<>();
+        for (String l : s.split("\\|")) if (!l.isEmpty()) out.add(l);
+        return out;
+    }
+
+    static void languages(List<String> codes) {
+        p.edit().putString("languages", Tmdb.join(codes, "|")).apply();
+    }
+
+    static boolean speaks(String language) {
+        List<String> l = languages();
+        return l.isEmpty() || l.contains(language);
+    }
+
     /** Titles seen or refused: never suggested again. */
     static Set<String> hidden() {
         return new HashSet<>(p.getStringSet("hidden", new HashSet<>()));

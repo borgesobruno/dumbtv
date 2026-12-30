@@ -125,17 +125,35 @@ final class Rows extends View {
         return r.items.isEmpty() ? null : r.items.get(Math.min(r.focus, r.items.size() - 1));
     }
 
-    /** The title that probably comes next: one further the way the person is going. */
-    Title after() {
-        if (row >= rows.size()) return null;
-        if (down && row + 1 < rows.size()) {
-            Ideas.Row below = rows.get(row + 1);
-            if (below.focus < below.items.size()) return below.items.get(below.focus);
+    /**
+     * The titles that may come next, the likelier first: two further the way the person is going,
+     * then one for each other way they may turn, the one they come from included.
+     */
+    List<Title> after() {
+        List<Title> after = new ArrayList<>();
+        int i = row < rows.size() ? rows.get(row).focus : 0;
+        if (down) {
+            add(after, row + 1, -1);
+            add(after, row, i + way);
+            add(after, row + 2, -1);
+            add(after, row - 1, -1);
+            add(after, row, i + 2 * way);
+        } else {
+            add(after, row, i + way);
+            add(after, row, i + 2 * way);
+            add(after, row + 1, -1);
+            add(after, row, i - way);
+            add(after, row, i + 3 * way);
         }
+        return after;
+    }
+
+    /** The title at that place, if there is one; -1 is where that row was left. */
+    private void add(List<Title> to, int row, int item) {
+        if (row < 0 || row >= rows.size()) return;
         Ideas.Row r = rows.get(row);
-        int i = r.focus + way;
-        if (i < 0 || i >= r.items.size()) i = r.focus - way;
-        return i >= 0 && i < r.items.size() ? r.items.get(i) : null;
+        int i = item == -1 && row != this.row ? r.focus : item;
+        if (i >= 0 && i < r.items.size() && !to.contains(r.items.get(i))) to.add(r.items.get(i));
     }
 
     void remove(Title t) {
